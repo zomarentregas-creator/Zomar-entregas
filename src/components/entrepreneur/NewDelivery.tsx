@@ -18,6 +18,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import {
   DEFAULT_PRICING, ITEM_CATEGORIES, computeFee, fetchPricing, uploadItemPhoto, type DeliveryPricing,
 } from '../../lib/deliveryFee'
+import { fetchPeakFeeAt } from '../../lib/peakHours'
 
 // ─── Cobertura por plano (alinhada com plans.ts) ──────────────────────────────
 const PLAN_COVERAGE: Record<string, number> = {
@@ -110,6 +111,20 @@ export default function NewDelivery() {
     fetchZoneFee(originZone, destZone).then(r => { if (live) { setZoneFee(r.fee); setZoneErr(r.error) } })
     return () => { live = false }
   }, [originZone, destZone])
+
+  // Extra de hora de ponta (o servidor decide; aqui só pré-visualização)
+  const [peakFee, setPeakFee] = useState(0)
+  useEffect(() => {
+    let live = true
+    let at = new Date()
+    if (isScheduled) {
+      if (!scheduledDate) { setPeakFee(0); return }
+      at = new Date(`${scheduledDate}T${windowStart}:00`)
+      if (isNaN(at.getTime())) { setPeakFee(0); return }
+    }
+    fetchPeakFeeAt(at).then(v => { if (live) setPeakFee(v) })
+    return () => { live = false }
+  }, [isScheduled, scheduledDate, windowStart])
 
   // Endereços guardados e "Repetir entrega"
   const location = useLocation()
@@ -252,7 +267,7 @@ export default function NewDelivery() {
 
     const validationError = validate()
     if (validationError) { setError(validationError); return }
-    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive) + (zoneFee ?? 0))
+    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive) + (zoneFee ?? 0) + peakFee)
     if (creditBalance < fee) {
       setError(`Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
       return
@@ -663,9 +678,14 @@ export default function NewDelivery() {
                   <p className={`text-[11px] mt-0.5 ${dk('text-gray-500', 'text-gray-400')}`}>
                     {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra{zoneFee != null ? ` · distância entre zonas ${fmtMZN(zoneFee)}` : ' · escolhe as zonas para ver a distância'}.{discountPct > 0 && ok ? ` Desconto do plano: ${discountPct}%.` : ''}
                   </p>
+                  {peakFee > 0 && (
+                    <p className={`text-xs font-semibold mt-1 ${dk('text-amber-400', 'text-amber-700')}`}>
+                      ⚡ Hora de ponta: +{fmtMZN(peakFee)} (vai para o entregador)
+                    </p>
+                  )}
                 </div>
                 <p className={`text-2xl font-black ${dk('text-emerald-400', 'text-emerald-700')}`}>
-                  {ok && zoneFee != null ? fmtMZN(payable(computeFee(pricing, w, isSensitive) + zoneFee)) : '—'}
+                  {ok && zoneFee != null ? fmtMZN(payable(computeFee(pricing, w, isSensitive) + zoneFee + peakFee)) : '—'}
                 </p>
               </div>
             )
