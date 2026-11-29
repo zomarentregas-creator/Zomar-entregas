@@ -7,6 +7,7 @@ import {
   Filter, Truck, KeyRound, X, ShieldCheck,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { fetchZones, zoneName, type Zone } from '../../lib/zones'
 import { useAuth } from '../../contexts/AuthContext'
 import { stagger } from '../Common/MotionKit'
 import '../../styles/zomar-nav.css'
@@ -28,6 +29,8 @@ interface Delivery {
   weight_kg?:          number | null
   is_sensitive?:       boolean
   item_category?:      string | null
+  origin_zone?:        string | null
+  destination_zone?:   string | null
   delivery_fee?:       number | null
   deliverer_earning?:  number | null
   photos?:             string[]
@@ -74,6 +77,10 @@ export default function AvailableDeliveries() {
   const [feedback,     setFeedback]     = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
   const [filterValue,  setFilterValue]  = useState('all') // 'all' | 'low' | 'mid' | 'high'
   const [sortBy,       setSortBy]       = useState('newest') // 'newest' | 'value_desc' | 'value_asc'
+  const [zones,        setZones]        = useState<Zone[]>([])
+  const [zoneFilter,   setZoneFilter]   = useState(() => { try { return localStorage.getItem('deliverer_zone_filter') || 'all' } catch { return 'all' } })
+  useEffect(() => { fetchZones().then(setZones).catch(() => {}) }, [])
+  const changeZone = (v: string) => { setZoneFilter(v); try { localStorage.setItem('deliverer_zone_filter', v) } catch { /* ignora */ } }
 
   // Modal de confirmação de aceitação
   const [confirmModal, setConfirmModal] = useState<Delivery | null>(null)
@@ -90,7 +97,7 @@ export default function AvailableDeliveries() {
       // Disponíveis = ainda sem entregador e em estado 'created' ou 'scheduled'
       const { data, error } = await supabase
         .from('deliveries')
-        .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at, weight_kg, is_sensitive, item_category, delivery_fee, deliverer_earning')
+        .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at, weight_kg, is_sensitive, item_category, delivery_fee, deliverer_earning, origin_zone, destination_zone')
         .in('current_status', ['created', 'scheduled'])
         .is('deliverer_id', null)
         .order('created_at', { ascending: false })
@@ -188,6 +195,7 @@ export default function AvailableDeliveries() {
 
   // ── Filtrar e ordenar ─────────────────────────────────────────────────────
   const filtered = deliveries
+    .filter(d => zoneFilter === 'all' || d.origin_zone === zoneFilter)
     .filter(d => {
       if (filterValue === 'low')  return d.estimated_value < 500
       if (filterValue === 'mid')  return d.estimated_value >= 500  && d.estimated_value < 2000
@@ -240,6 +248,13 @@ export default function AvailableDeliveries() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {/* Zona de recolha */}
+          <div className="relative">
+            <select value={zoneFilter} onChange={e => changeZone(e.target.value)} className={selectCls} aria-label="Zona de recolha">
+              <option value="all">Todas as zonas</option>
+              {zones.map(z => <option key={z.id} value={z.id}>{zoneName(zones, z.id)}</option>)}
+            </select>
+          </div>
           {/* Filtro valor */}
           <div className="relative">
             <Filter size={11} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${dk('text-gray-500', 'text-gray-400')}`}/>
@@ -327,6 +342,12 @@ export default function AvailableDeliveries() {
                         </span>
                       </div>
                     </div>
+
+                    {d.origin_zone && d.destination_zone && (
+                      <p className={`text-[11px] mb-2 ${dk('text-gray-400', 'text-gray-500')}`}>
+                        {zoneName(zones, d.origin_zone)} → {zoneName(zones, d.destination_zone)}
+                      </p>
+                    )}
 
                     {/* Peso, categoria, sensível */}
                     {(d.weight_kg != null || d.is_sensitive) && (
