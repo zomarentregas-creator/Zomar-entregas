@@ -8,7 +8,7 @@ import {
   Package, History, PlusCircle, Bell,
   User, Settings, HelpCircle, CreditCard, BarChart,
   LogOut, Menu, X, ChevronDown, ChevronRight,
-  Sun, Moon, Store, Home, Wallet,
+  Sun, Moon, Store, Home, Wallet, Megaphone,
 } from 'lucide-react';
 import SupportButton from '../shared/SupportButton';
 import '../../styles/zomar-a11y.css'
@@ -97,6 +97,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
 
   const accountItems = [
     { path: '/entrepreneur/profile',       icon: <User size={17}/>,       label: 'Perfil',        tip: 'Informações pessoais' },
+    { path: '/entrepreneur/mural',          icon: <Megaphone size={17}/>,  label: 'Comunidade',    tip: 'Novidades e feedback' },
     { path: '/entrepreneur/notifications', icon: <Bell size={17}/>,       label: 'Notificações',  tip: 'Todas as notificações' },
     { path: '/entrepreneur/settings',      icon: <Settings size={17}/>,   label: 'Configurações', tip: 'Preferências da conta' },
     { path: '/entrepreneur/help',          icon: <HelpCircle size={17}/>, label: 'Ajuda',         tip: 'Centro de ajuda' },
@@ -111,7 +112,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
     { label: 'Créditos', icon: Wallet,  to: '/entrepreneur/subscription',
       match: ['/entrepreneur/subscription'] },
     { label: 'Perfil',   icon: User,    to: '/entrepreneur/profile',
-      match: ['/entrepreneur/profile', '/entrepreneur/settings', '/entrepreneur/notifications', '/entrepreneur/help', '/entrepreneur/terms'] },
+      match: ['/entrepreneur/profile', '/entrepreneur/settings', '/entrepreneur/notifications', '/entrepreneur/mural', '/entrepreneur/help', '/entrepreneur/terms'] },
   ];
   const activeTabIdx = bottomTabs.findIndex(t => t.match.some(m => location.pathname.startsWith(m)));
 

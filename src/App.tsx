@@ -33,6 +33,8 @@ import AdminSubscriptions from './pages/Adminsubscriptions'
 import AdminWithdrawals from './pages/admin/AdminWithdrawals'
 import AdminActivityLog from './pages/admin/AdminActivityLog'
 import AdminBroadcast from './pages/admin/AdminBroadcast'
+import AdminMural from './pages/admin/AdminMural'
+import Mural from './pages/Mural'
 
 // ========== COMPARTILHADOS ==========
 import Profile from './components/shared/Profile'
@@ -280,6 +282,7 @@ export default function App() {
             <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="profile" element={<Profile />} />
             <Route path="notifications" element={<Notifications />} />
+            <Route path="mural" element={<Mural />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="terms" element={<TermsPage />} />
@@ -299,6 +302,7 @@ export default function App() {
             <Route path="history" element={<DeliveryHistory />} />
             <Route path="profile" element={<DelivererProfile />} />
             <Route path="notifications" element={<Notifications />} />
+            <Route path="mural" element={<Mural />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="terms" element={<TermsPage />} />
@@ -317,6 +321,7 @@ export default function App() {
             <Route path="subscriptions" element={<AdminSubscriptions />} />
             <Route path="withdrawals" element={<AdminWithdrawals />} />
             <Route path="broadcast" element={<AdminBroadcast />} />
+            <Route path="mural" element={<AdminMural />} />
             <Route path="activity-log" element={<AdminActivityLog />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />

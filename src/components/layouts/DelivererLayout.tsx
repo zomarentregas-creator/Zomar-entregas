@@ -8,7 +8,7 @@ import {
   Truck, Home, DollarSign, Package, Bell,
   User, Settings, HelpCircle, History,
   LogOut, Menu, X, ChevronDown, ChevronRight,
-  Sun, Moon, Wallet,
+  Sun, Moon, Wallet, Megaphone,
 } from 'lucide-react';
 import SupportButton from '../shared/SupportButton';
 import '../../styles/zomar-a11y.css'
@@ -97,6 +97,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
 
   const accountItems = [
     { path: '/deliverer/profile',       icon: <User size={17}/>,       label: 'Perfil',        tip: 'Informações pessoais' },
+    { path: '/deliverer/mural',          icon: <Megaphone size={17}/>,  label: 'Comunidade',    tip: 'Novidades e feedback' },
     { path: '/deliverer/notifications', icon: <Bell size={17}/>,       label: 'Notificações',  tip: 'Todas as notificações' },
     { path: '/deliverer/settings',      icon: <Settings size={17}/>,   label: 'Configurações', tip: 'Preferências da conta' },
     { path: '/deliverer/help',          icon: <HelpCircle size={17}/>, label: 'Ajuda',         tip: 'Centro de ajuda' },
@@ -113,7 +114,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
     { label: 'Ganhos',      icon: Wallet,  to: '/deliverer/earnings',
       match: ['/deliverer/earnings'] },
     { label: 'Perfil',      icon: User,    to: '/deliverer/profile',
-      match: ['/deliverer/profile', '/deliverer/settings', '/deliverer/notifications', '/deliverer/help', '/deliverer/terms'] },
+      match: ['/deliverer/profile', '/deliverer/settings', '/deliverer/notifications', '/deliverer/mural', '/deliverer/help', '/deliverer/terms'] },
   ];
   const activeTabIdx = bottomTabs.findIndex(t => t.match.some(m => location.pathname.startsWith(m)));
 
