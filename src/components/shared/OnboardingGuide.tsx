@@ -7,12 +7,14 @@
 //  - pode ser reaberto a qualquer momento: Ajuda → "Guia rápido" ou menu da conta.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
   Sparkles, X, ChevronLeft, ChevronRight, ArrowUpRight, Check,
   PlusCircle, Package, KeyRound, CreditCard, Bot, User, Wallet, Truck, Bell, HelpCircle,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
 
 type GuideRole = 'entrepreneur' | 'deliverer'
 
@@ -78,20 +80,28 @@ export default function OnboardingGuide({ role, isDarkMode }: { role: GuideRole;
   const primaryRef = useRef<HTMLButtonElement>(null)
   const uid = user?.id
 
+  const [neverShow, setNeverShow] = useState(false)
+
   const remember = useCallback((state: 'done' | 'skipped') => {
     if (!uid) return
-    try { localStorage.setItem(storageKey(uid), state) } catch { /* sem storage */ }
-  }, [uid])
+    // "Não mostrar mais" fica também na conta (vale para todos os dispositivos)
+    const final = neverShow ? 'done' : state
+    try { localStorage.setItem(storageKey(uid), final) } catch { /* sem storage */ }
+    if (neverShow) {
+      supabase.auth.updateUser({ data: { guide_dismissed: true } }).catch(() => { /* ficará só neste dispositivo */ })
+    }
+  }, [uid, neverShow])
 
   // Convite na primeira visita (só se nunca foi concluído nem dispensado)
   useEffect(() => {
     if (!uid) return
+    if (user?.user_metadata?.guide_dismissed) return
     let seen: string | null = null
     try { seen = localStorage.getItem(storageKey(uid)) } catch { /* sem storage */ }
     if (seen) return
     const t = setTimeout(() => setMode('invite'), 1200)
     return () => clearTimeout(t)
-  }, [uid])
+  }, [uid, user?.user_metadata?.guide_dismissed])
 
   // Reabrir manualmente
   useEffect(() => {
@@ -120,12 +130,21 @@ export default function OnboardingGuide({ role, isDarkMode }: { role: GuideRole;
   const card = dk('bg-[#0f1a16]/95 border-emerald-500/25 text-white', 'bg-white/95 border-emerald-600/20 text-gray-900')
   const muted = dk('text-white/60', 'text-gray-600')
   const ghost = dk('text-white/70 hover:bg-white/10', 'text-gray-600 hover:bg-black/5')
-  const wrap = 'fixed z-[70] left-1/2 -translate-x-1/2 bottom-24 sm:bottom-6 w-[calc(100%-2rem)] max-w-md'
+  const wrap = 'fixed z-[70] inset-x-0 mx-auto bottom-24 sm:bottom-6 w-[calc(100vw-2rem)] max-w-md'
+
+  const neverBox = (
+    <label className={`flex items-center gap-2 mt-3 text-xs cursor-pointer select-none ${muted}`}>
+      <input type="checkbox" checked={neverShow} onChange={e => setNeverShow(e.target.checked)}
+        className="w-4 h-4 accent-emerald-500" />
+      Não mostrar mais ao iniciar sessão
+    </label>
+  )
+  const portal = (node: React.ReactNode) => createPortal(node, document.body)
 
   if (mode === 'invite') {
-    return (
+    return portal(
       <div className={wrap} role="dialog" aria-labelledby="zg-invite-title">
-        <style>{`@keyframes zg-in{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
+        <style>{`@keyframes zg-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}`}</style>
         <div className={`rounded-2xl border backdrop-blur-xl shadow-2xl p-4 ${card}`} style={{ animation: 'zg-in .35s ease both' }}>
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center">
@@ -140,6 +159,7 @@ export default function OnboardingGuide({ role, isDarkMode }: { role: GuideRole;
               <X size={16} />
             </button>
           </div>
+          {neverBox}
           <div className="flex gap-2 mt-3">
             <button ref={primaryRef} type="button" onClick={() => { setI(0); setMode('tour') }}
               className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-sm font-bold">
@@ -159,9 +179,9 @@ export default function OnboardingGuide({ role, isDarkMode }: { role: GuideRole;
   const Icon = step.icon
   const last = i === steps.length - 1
 
-  return (
+  return portal(
     <div className={wrap} role="dialog" aria-labelledby="zg-title" aria-live="polite">
-      <style>{`@keyframes zg-in{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
+      <style>{`@keyframes zg-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}`}</style>
       <div className={`rounded-2xl border backdrop-blur-xl shadow-2xl p-4 sm:p-5 ${card}`} style={{ animation: 'zg-in .35s ease both' }}>
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center">
@@ -207,6 +227,7 @@ export default function OnboardingGuide({ role, isDarkMode }: { role: GuideRole;
           </button>
         </div>
 
+        {neverBox}
         <div className="flex items-center justify-between mt-2">
           <button type="button" onClick={() => close('skipped')}
             className={`min-h-[36px] text-xs font-semibold px-1 ${muted} hover:underline`}>
