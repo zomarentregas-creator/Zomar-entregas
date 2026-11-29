@@ -7,6 +7,7 @@ import {
   User, Calendar, ChevronRight, AlertCircle,
   RefreshCw, XCircle, Search, X,
 } from 'lucide-react'
+import { delivererEarning } from '../../lib/deliveryFee'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { AnimatedNumber, PageSkeleton, stagger } from '../Common/MotionKit'
@@ -26,6 +27,7 @@ interface DeliveryHistoryItem {
   deliverer_name:      string | null
   entrepreneur_name:   string | null
   estimated_value:     number
+  deliverer_earning?:  number | null
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -35,7 +37,7 @@ const fmtMZN = (v: number) =>
     style: 'currency', currency: 'MZN', minimumFractionDigits: 0,
   }).format(v)
 
-const calcFee = (v: number) => Math.round(v * 0.8 * 100) / 100
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
 
 const FINISHED = ['completed', 'cancelled', 'problem']
 
@@ -92,7 +94,7 @@ export default function DeliveryHistory({ isDarkMode: isDarkProp }: Props) {
       const field = isDeliverer ? 'deliverer_id' : 'entrepreneur_id'
       const { data, error: qErr } = await supabase
         .from('deliveries')
-        .select('id, item_type, destination_address, current_status, updated_at, created_at, deliverer_id, entrepreneur_id, estimated_value')
+        .select('id, item_type, destination_address, current_status, updated_at, created_at, deliverer_id, entrepreneur_id, estimated_value, deliverer_earning')
         .eq(field, user.id)
         .in('current_status', FINISHED)
         .order('updated_at', { ascending: false, nullsFirst: false })
@@ -146,7 +148,7 @@ export default function DeliveryHistory({ isDarkMode: isDarkProp }: Props) {
   })
 
   const totalValue       = filtered.filter(d => d.current_status === 'completed')
-    .reduce((s, d) => s + (isDeliverer ? calcFee(d.estimated_value) : d.estimated_value), 0)
+    .reduce((s, d) => s + (isDeliverer ? calcFee(d) : d.estimated_value), 0)
   const uniqueDeliverers = new Set(filtered.map(d => d.deliverer_id).filter(Boolean)).size
   const paginated        = filtered.slice(0, page * PER_PAGE)
   const hasMore          = filtered.length > page * PER_PAGE
@@ -250,7 +252,7 @@ export default function DeliveryHistory({ isDarkMode: isDarkProp }: Props) {
           <div className={`divide-y ${dk('divide-white/5','divide-gray-100')}`}>
             {paginated.map((d, idx) => {
               const sc = STATUS_CFG[d.current_status] || STATUS_CFG.completed
-              const val = isDeliverer ? calcFee(d.estimated_value) : d.estimated_value
+              const val = isDeliverer ? calcFee(d) : d.estimated_value
               const otherName = isDeliverer ? d.entrepreneur_name : d.deliverer_name
 
               return (

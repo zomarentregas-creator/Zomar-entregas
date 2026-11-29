@@ -19,6 +19,7 @@ import {
   DollarSign, Calendar, TrendingUp, Loader2, AlertCircle,
   Eye, ChevronDown, KeyRound, ShieldCheck, Camera,
 } from 'lucide-react'
+import { delivererEarning } from '../../lib/deliveryFee'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notifyEntrepreneur, notifyDeliverer } from '../../lib/Notificationservice'
@@ -38,6 +39,7 @@ interface Delivery {
   destination_address: string
   current_status: string
   estimated_value: number
+  deliverer_earning?: number | null
   notes: string | null
   created_at: string
   updated_at: string | null
@@ -67,7 +69,7 @@ const getStatus = (status: string) =>
   }
 
 /** Ganhos estimados: 80% do estimated_value (deliverer_fee não existe na tabela ainda) */
-const calcFee = (d: Delivery): number => d.estimated_value * 0.8
+const calcFee = (d: Delivery): number => delivererEarning(d)
 
 const fmtMZN = (v: number) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(v)
@@ -123,7 +125,7 @@ export default function MyDeliveries() {
       // Usar auth.uid() implicitamente via RLS — comparar com user.id do contexto
       const { data, error } = await supabase
         .from('deliveries')
-        .select('id, entrepreneur_id, deliverer_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at, updated_at, completed_at, delivered_at, picked_up_at')
+        .select('id, entrepreneur_id, deliverer_id, item_type, origin_address, destination_address, current_status, estimated_value, deliverer_earning, notes, created_at, updated_at, completed_at, delivered_at, picked_up_at')
         .eq('deliverer_id', user.id)
         .order('created_at', { ascending: false })
 
@@ -139,7 +141,7 @@ export default function MyDeliveries() {
           // ID do contexto diferente do auth — retentar com o ID correcto
           const { data: data2 } = await supabase
             .from('deliveries')
-            .select('id, entrepreneur_id, deliverer_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at, updated_at, completed_at, delivered_at, picked_up_at')
+            .select('id, entrepreneur_id, deliverer_id, item_type, origin_address, destination_address, current_status, estimated_value, deliverer_earning, notes, created_at, updated_at, completed_at, delivered_at, picked_up_at')
             .eq('deliverer_id', authUser.id)
             .order('created_at', { ascending: false })
           if (data2 && data2.length > 0) {

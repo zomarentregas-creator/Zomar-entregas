@@ -5,6 +5,7 @@ import {
   RefreshCw, CheckCircle,
   ChevronLeft, ChevronRight, BarChart3, Wallet, Clock, XCircle,
 } from 'lucide-react'
+import { delivererEarning } from '../../lib/deliveryFee'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { AnimatedNumber, PageSkeleton, stagger } from '../Common/MotionKit'
@@ -20,6 +21,7 @@ interface EarningEntry {
   origin_address:  string
   destination_address: string
   estimated_value: number
+  deliverer_earning?: number | null
   completed_at:    string
   created_at:      string
 }
@@ -38,7 +40,7 @@ interface PeriodStats {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const calcFee = (v: number) => Math.round(v * 0.8 * 100) / 100
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
 
 const fmtMZN = (v: number) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(v)
@@ -103,19 +105,19 @@ export default function Earnings() {
 
       const [{ data: periodData }, { data: allData }] = await Promise.all([
         supabase.from('deliveries')
-          .select('id, item_type, origin_address, destination_address, estimated_value, completed_at, created_at')
+          .select('id, item_type, origin_address, destination_address, estimated_value, deliverer_earning, completed_at, created_at')
           .eq('deliverer_id', user.id)
           .eq('current_status', 'completed')
           .gte('completed_at', since)
           .order('completed_at', { ascending: false }),
         supabase.from('deliveries')
-          .select('estimated_value')
+          .select('estimated_value, deliverer_earning')
           .eq('deliverer_id', user.id)
           .eq('current_status', 'completed'),
       ])
 
       const list = periodData || []
-      const fees = list.map(d => calcFee(d.estimated_value || 0))
+      const fees = list.map(d => calcFee(d))
       const total = fees.reduce((a, b) => a + b, 0)
 
       setEntries(list)
@@ -125,7 +127,7 @@ export default function Earnings() {
         avg:   list.length > 0 ? total / list.length : 0,
         best:  fees.length > 0 ? Math.max(...fees) : 0,
       })
-      setAllTime((allData || []).reduce((s, d) => s + calcFee(d.estimated_value || 0), 0))
+      setAllTime((allData || []).reduce((s, d) => s + calcFee(d), 0))
     } catch (e) { console.error(e) }
     finally { setLoading(false) }
     loadWallet()
@@ -149,7 +151,7 @@ export default function Earnings() {
       const key = unit === 'day'
         ? new Date(e.completed_at).toISOString().slice(0, 10)
         : new Date(e.completed_at).toISOString().slice(0, 7)
-      if (key in buckets) buckets[key] += calcFee(e.estimated_value || 0)
+      if (key in buckets) buckets[key] += calcFee(e)
     })
 
     const vals = Object.values(buckets)
@@ -321,7 +323,7 @@ export default function Earnings() {
           <>
             <div className={`divide-y ${dk('divide-white/4', 'divide-gray-50')}`}>
               {paginatedEntries.map((e, i) => {
-                const fee = calcFee(e.estimated_value)
+                const fee = calcFee(e)
                 return (
                   <div key={e.id}
                     style={stagger(i, 45, 80)}

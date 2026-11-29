@@ -7,11 +7,14 @@ import {
   MapPin, Package, DollarSign, Shield,
   AlertCircle, CheckCircle, ArrowRight,
   Info, Truck, Lock, Loader2, KeyRound, Copy,
-  RefreshCw, Calendar, Clock, ToggleLeft, ToggleRight,
+  RefreshCw, Calendar, Clock, ToggleLeft, ToggleRight, Camera, X, Scale,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { geocodeAddress } from '../../lib/geo'
 import { useAuth } from '../../contexts/AuthContext'
+import {
+  DEFAULT_PRICING, ITEM_CATEGORIES, computeFee, fetchPricing, uploadItemPhoto, type DeliveryPricing,
+} from '../../lib/deliveryFee'
 
 // ─── Cobertura por plano (alinhada com plans.ts) ──────────────────────────────
 const PLAN_COVERAGE: Record<string, number> = {
@@ -62,6 +65,13 @@ export default function NewDelivery() {
   const [destinationAddress, setDestinationAddress] = useState('')
   const [estimatedValue,     setEstimatedValue]     = useState('')
   const [notes,              setNotes]              = useState('')
+  const [itemCategory,       setItemCategory]       = useState('')
+  const [weightKg,           setWeightKg]           = useState('')
+  const [isSensitive,        setIsSensitive]        = useState(false)
+  const [photos,             setPhotos]             = useState<File[]>([])
+  const [photoPreviews,      setPhotoPreviews]      = useState<string[]>([])
+  const [photoWarning,       setPhotoWarning]       = useState<string | null>(null)
+  const [pricing,            setPricing]            = useState<DeliveryPricing>(DEFAULT_PRICING)
 
   // Agendamento
   const [isScheduled,  setIsScheduled]  = useState(false)
@@ -80,6 +90,21 @@ export default function NewDelivery() {
       if (r.default_item_type) setItemType(v => v || r.default_item_type!)
     })
   }, [user?.id])
+
+  useEffect(() => { fetchPricing().then(setPricing).catch(() => {}) }, [])
+
+  // Pré-visualizações das fotos (libertadas quando mudam)
+  useEffect(() => {
+    const urls = photos.map(f => URL.createObjectURL(f))
+    setPhotoPreviews(urls)
+    return () => urls.forEach(u => URL.revokeObjectURL(u))
+  }, [photos])
+
+  const addPhotos = (list: FileList | null) => {
+    if (!list) return
+    const imgs = Array.from(list).filter(f => f.type.startsWith('image/'))
+    setPhotos(prev => [...prev, ...imgs].slice(0, 3))
+  }
 
   const [checkingPlan, setCheckingPlan] = useState(true)
   const [subscription, setSubscription] = useState<ActiveSubscription | null>(null)
@@ -159,6 +184,9 @@ export default function NewDelivery() {
     if (!itemType.trim())           return 'Tipo de item é obrigatório.'
     if (!originAddress.trim())      return 'Endereço de origem é obrigatório.'
     if (!destinationAddress.trim()) return 'Endereço de destino é obrigatório.'
+    const w = parseFloat(weightKg)
+    if (!weightKg || isNaN(w) || w <= 0) return 'Indica o peso aproximado do produto (kg).'
+    if (w > pricing.max_kg) return `Acima de ${pricing.max_kg} kg: contacta a ZOMAR para combinar a entrega.`
     const val = parseFloat(estimatedValue)
     if (!estimatedValue || isNaN(val) || val <= 0) return 'Valor estimado inválido.'
     if (val > maxCoverage) return `Valor excede a cobertura do plano (máx: ${fmtMZN(maxCoverage)}).`
@@ -192,6 +220,9 @@ export default function NewDelivery() {
         estimated_value:     parseFloat(estimatedValue),
         notes:               notes.trim() || null,
         current_status:      deliveryStatus,
+        weight_kg:           parseFloat(weightKg),
+        is_sensitive:        isSensitive,
+        item_category:       itemCategory || null,
       }
 
       // FIX: colunas de agendamento adicionadas ao schema
@@ -216,6 +247,15 @@ export default function NewDelivery() {
       // O histórico (checkpoints) é registado no servidor (trigger log_delivery_checkpoint)
 
       // Os entregadores são avisados no servidor (trigger notify_new_delivery)
+
+      // Fotos do produto (opcionais). Se alguma falhar, a entrega fica criada e avisa-se.
+      if (photos.length) {
+        const results = await Promise.all(photos.map(f => uploadItemPhoto(delivery.id, f)))
+        const failed = results.filter(Boolean).length
+        setPhotoWarning(failed ? `${failed} foto(s) não foram enviadas. A entrega foi criada na mesma.` : null)
+      } else {
+        setPhotoWarning(null)
+      }
 
       setCreatedId(delivery.id)
       // Destino no mapa (para estimativa de chegada); não bloqueia nem falha a criação
@@ -253,6 +293,7 @@ export default function NewDelivery() {
     setCreatedId(null); setDeliveryCode(null)
     setItemType(''); setOriginAddress(''); setDestinationAddress('')
     setEstimatedValue(''); setNotes('')
+    setItemCategory(''); setWeightKg(''); setIsSensitive(false); setPhotos([]); setPhotoWarning(null)
     setIsScheduled(false); setScheduledDate('')
     setWindowStart('08:00'); setWindowEnd('10:00')
     setWasScheduled(false); setError(null)
@@ -320,6 +361,9 @@ export default function NewDelivery() {
             : 'Já está disponível para entregadores. Guarda o código abaixo.'
           }
         </p>
+        {photoWarning && (
+          <p className={`mt-3 text-xs ${dk('text-yellow-300', 'text-yellow-700')}`}>{photoWarning}</p>
+        )}
         {wasScheduled && (
           <div className={`mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold ${dk('bg-blue-500/15 text-blue-300', 'bg-blue-50 text-blue-700')}`}>
             <Clock size={14} />
@@ -520,6 +564,109 @@ export default function NewDelivery() {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Categoria, peso e sensibilidade → taxa */}
+        <div className={`rounded-2xl border p-5 space-y-4 ${dk('border-white/8 bg-white/[0.02]', 'border-gray-200 bg-gray-50/60')}`}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
+                Categoria <span className={`text-xs font-normal ${dk('text-gray-600', 'text-gray-400')}`}>(opcional)</span>
+              </label>
+              <select
+                value={itemCategory}
+                onChange={e => setItemCategory(e.target.value)}
+                className={`w-full px-4 py-3 rounded-xl border outline-none text-sm ${dk('bg-white/5 border-white/10 text-white [color-scheme:dark]', 'bg-white border-gray-200 text-gray-900')}`}
+              >
+                <option value="">Seleccionar…</option>
+                {ITEM_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
+                Peso aproximado (kg) <span className="text-red-400">*</span>
+              </label>
+              <div className="relative">
+                <Scale className={`absolute left-4 top-1/2 -translate-y-1/2 ${dk('text-gray-500', 'text-gray-400')}`} size={16} />
+                <input
+                  type="number" inputMode="decimal" step="0.5" min="0.1" max={pricing.max_kg}
+                  value={weightKg}
+                  onChange={e => setWeightKg(e.target.value)}
+                  placeholder="Ex: 2"
+                  className={`w-full pl-11 pr-4 py-3 rounded-xl border outline-none text-sm ${dk('bg-white/5 border-white/10 text-white placeholder-gray-600', 'bg-white border-gray-200 text-gray-900 placeholder-gray-400')}`}
+                />
+              </div>
+              <p className={`text-xs mt-1 ${dk('text-gray-600', 'text-gray-400')}`}>Máximo {pricing.max_kg} kg.</p>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox" checked={isSensitive}
+              onChange={e => setIsSensitive(e.target.checked)}
+              className="mt-1 h-4 w-4 accent-emerald-500"
+            />
+            <span className={`text-sm ${dk('text-gray-300', 'text-gray-700')}`}>
+              Produto sensível ou frágil
+              <span className={`block text-xs ${dk('text-gray-500', 'text-gray-400')}`}>
+                Vidro, electrónicos delicados, líquidos… (+{fmtMZN(pricing.sensitive_fee)})
+              </span>
+            </span>
+          </label>
+
+          {(() => {
+            const w = parseFloat(weightKg)
+            const ok = !isNaN(w) && w > 0 && w <= pricing.max_kg
+            return (
+              <div className={`rounded-xl p-4 flex items-center justify-between ${dk('bg-emerald-500/10 border border-emerald-500/20', 'bg-emerald-50 border border-emerald-200')}`}>
+                <div>
+                  <p className={`text-xs uppercase tracking-wider ${dk('text-gray-400', 'text-gray-500')}`}>Taxa de entrega</p>
+                  <p className={`text-[11px] mt-0.5 ${dk('text-gray-500', 'text-gray-400')}`}>
+                    {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra. Não inclui a distância.
+                  </p>
+                </div>
+                <p className={`text-2xl font-black ${dk('text-emerald-400', 'text-emerald-700')}`}>
+                  {ok ? fmtMZN(computeFee(pricing, w, isSensitive)) : '—'}
+                </p>
+              </div>
+            )
+          })()}
+        </div>
+
+        {/* Fotos do produto */}
+        <div>
+          <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
+            Fotos do produto{' '}
+            <span className={`text-xs font-normal ${dk('text-gray-600', 'text-gray-400')}`}>(opcional, até 3)</span>
+          </label>
+          <div className="flex flex-wrap gap-3">
+            {photoPreviews.map((u, i) => (
+              <div key={u} className="relative h-20 w-20 rounded-xl overflow-hidden border border-white/10">
+                <img src={u} alt={`Produto ${i + 1}`} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}
+                  className="absolute top-1 right-1 rounded-full bg-black/70 p-0.5 text-white"
+                  aria-label="Remover foto"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            {photos.length < 3 && (
+              <label className={`h-20 w-20 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer text-[11px] ${dk('border-white/15 text-gray-500 hover:border-emerald-500/40', 'border-gray-300 text-gray-400 hover:border-emerald-500')}`}>
+                <Camera size={18} />
+                Adicionar
+                <input
+                  type="file" accept="image/*" multiple className="hidden"
+                  onChange={e => { addPhotos(e.target.files); e.target.value = '' }}
+                />
+              </label>
+            )}
+          </div>
+          <p className={`text-xs mt-1 ${dk('text-gray-600', 'text-gray-400')}`}>
+            O entregador vê as fotos antes de aceitar.
+          </p>
         </div>
 
         {/* Valor estimado */}

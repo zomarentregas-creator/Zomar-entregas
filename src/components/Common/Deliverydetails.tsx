@@ -13,6 +13,7 @@ import TrackingTimeline from '../shared/TrackingTimeline'
 import { buildSteps, trackingUrl, trackingShareText } from '../../lib/tracking'
 import ReportProblemModal from '../shared/ReportProblemModal'
 import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
+import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -33,6 +34,11 @@ interface DeliveryFull {
   picked_up_at:        string | null
   delivery_code?:      string | null
   tracking_code?:      string | null
+  weight_kg?:          number | null
+  is_sensitive?:       boolean
+  item_category?:      string | null
+  delivery_fee?:       number | null
+  deliverer_earning?:  number | null
   // enriquecido
   entrepreneur_name?:  string
   entrepreneur_phone?: string
@@ -55,7 +61,7 @@ const fmtMZN = (v: number) =>
 const fmtDateTime = (s: string | null) =>
   s ? new Date(s).toLocaleString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 
-const calcFee = (v: number) => Math.round(v * 0.8 * 100) / 100
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
 
 const STATUS_CFG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   accepted:    { label: 'Disponível',   color: 'text-yellow-400',  bg: 'bg-yellow-500/15 border-yellow-500/25',  icon: <Clock size={15}/>        },
@@ -113,6 +119,7 @@ export default function DeliveryDetails() {
   const [codeInput,    setCodeInput]    = useState('')
   const [proofFile,    setProofFile]    = useState<File | null>(null)
   const [proofUrls,    setProofUrls]    = useState<string[]>([])
+  const [itemUrls,     setItemUrls]     = useState<string[]>([])
   const [codeError,    setCodeError]    = useState('')
   const [actionLoading,setActionLoading]= useState(false)
   const [feedback,     setFeedback]     = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
@@ -261,6 +268,14 @@ export default function DeliveryDetails() {
       setActionLoading(false)
     }
   }
+
+  // Fotos do produto (visíveis a dono, entregador e admin)
+  useEffect(() => {
+    if (!delivery?.id) return
+    let alive = true
+    getItemPhotoUrls([delivery.id]).then(m => { if (alive) setItemUrls(m[delivery.id] || []) }).catch(() => {})
+    return () => { alive = false }
+  }, [delivery?.id])
 
   // Fotos de prova (partes da entrega) — URLs temporárias
   useEffect(() => {
@@ -433,8 +448,14 @@ export default function DeliveryDetails() {
           {[
             { label: 'Item',         value: delivery.item_type,                              icon: <Package size={13}/> },
             { label: 'Valor',        value: fmtMZN(delivery.estimated_value),                icon: <DollarSign size={13}/> },
+            delivery.weight_kg != null
+              ? { label: 'Peso', value: `${Number(delivery.weight_kg)} kg${delivery.is_sensitive ? ' · frágil/sensível' : ''}${categoryLabel(delivery.item_category) ? ' · ' + categoryLabel(delivery.item_category) : ''}`, icon: <Package size={13}/> }
+              : null,
+            delivery.delivery_fee != null
+              ? { label: 'Taxa de entrega', value: fmtMZN(Number(delivery.delivery_fee)), icon: <DollarSign size={13}/> }
+              : null,
             isDeliverer
-              ? { label: 'Ganho estimado', value: fmtMZN(calcFee(delivery.estimated_value)), icon: <DollarSign size={13}/> }
+              ? { label: 'Ganho estimado', value: fmtMZN(calcFee(delivery)), icon: <DollarSign size={13}/> }
               : null,
             { label: 'Criada em',    value: fmtDateTime(delivery.created_at),                icon: <Calendar size={13}/> },
             delivery.picked_up_at
@@ -589,6 +610,23 @@ export default function DeliveryDetails() {
                 <AlertCircle size={15}/> Reportar problema
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Fotos do produto */}
+      {itemUrls.length > 0 && (
+        <div className={`${card} p-5`}>
+          <h3 className={`text-xs font-bold uppercase tracking-wider mb-3 ${dk('text-gray-500', 'text-gray-400')}`}>
+            Fotos do produto
+          </h3>
+          <div className="flex flex-wrap gap-3">
+            {itemUrls.map(u => (
+              <a key={u} href={u} target="_blank" rel="noopener noreferrer">
+                <img src={u} alt="Foto do produto" loading="lazy"
+                  className="w-28 h-28 object-cover rounded-xl border border-white/10" />
+              </a>
+            ))}
           </div>
         </div>
       )}
