@@ -17,13 +17,14 @@ import { useNavigate } from 'react-router-dom'
 import {
   Package, Truck, CheckCircle, XCircle, Clock, MapPin,
   DollarSign, Calendar, TrendingUp, Loader2, AlertCircle,
-  Eye, ChevronDown, KeyRound, ShieldCheck,
+  Eye, ChevronDown, KeyRound, ShieldCheck, Camera,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notifyEntrepreneur, notifyDeliverer } from '../../lib/Notificationservice'
 import { stagger } from '../Common/MotionKit'
 import ReportProblemModal from '../shared/ReportProblemModal'
+import { uploadDeliveryProof } from '../../lib/deliveryProof'
 import '../../styles/zomar-nav.css'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -107,6 +108,7 @@ export default function MyDeliveries() {
   const [codeInput,    setCodeInput]    = useState('')
   const [codeError,    setCodeError]    = useState('')
   const [codeLoading,  setCodeLoading]  = useState(false)
+  const [proofFile,    setProofFile]    = useState<File | null>(null)
 
   useEffect(() => {
     if (!feedback) return
@@ -367,6 +369,13 @@ export default function MyDeliveries() {
     setCodeLoading(true)
     setCodeError('')
     try {
+      // Foto de prova (opcional): enviada antes de concluir, enquanto a entrega está em curso.
+      // Se falhar, não bloqueia a entrega.
+      let proofWarn = ''
+      if (proofFile) {
+        const perr = await uploadDeliveryProof(codeModal.deliveryId, proofFile)
+        if (perr) proofWarn = ' (a foto de prova não foi enviada)'
+      }
       // Entrega — verificar código via RPC segura
       const { data, error } = await supabase.rpc('verify_delivery_code', {
         p_delivery_id:  codeModal.deliveryId,
@@ -382,9 +391,10 @@ export default function MyDeliveries() {
       notifyEntrepreneur(codeModal.deliveryId, 'delivery_completed')
       notifyDeliverer(codeModal.deliveryId, 'delivery_completed')
 
-      setFeedback({ type: 'success', msg: '✅ Entrega concluída com sucesso!' })
+      setFeedback({ type: 'success', msg: '✅ Entrega concluída com sucesso!' + proofWarn })
       setCodeModal(null)
       setCodeInput('')
+      setProofFile(null)
       loadMyDeliveries()
     } catch (e: any) {
       setCodeError(e.message || 'Erro ao verificar código.')
@@ -827,13 +837,26 @@ export default function MyDeliveries() {
                 <p className={`text-[10px] text-center mt-2 ${isDarkMode ? 'text-gray-600' : 'text-gray-400'}`}>
                   Este código garante que a entrega foi efectuada correctamente
                 </p>
+                <label className={`mt-3 flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed text-xs font-medium cursor-pointer transition-colors ${
+                  isDarkMode ? 'border-white/20 text-gray-300 hover:bg-white/5' : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                }`}>
+                  <Camera size={14}/>
+                  {proofFile ? 'Foto pronta — toque para trocar' : 'Tirar foto de prova (opcional)'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={e => setProofFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
               </div>
             )}
 
             {/* Botões */}
             <div className="flex gap-3">
               <button
-                onClick={() => { setCodeModal(null); setCodeInput(''); setCodeError('') }}
+                onClick={() => { setCodeModal(null); setCodeInput(''); setCodeError(''); setProofFile(null) }}
                 className={`flex-1 py-3 rounded-xl text-sm font-medium border transition-colors ${
                   isDarkMode ? 'border-white/10 text-gray-300 hover:bg-white/5' : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                 }`}>
