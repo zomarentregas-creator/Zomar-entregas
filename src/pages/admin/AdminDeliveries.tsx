@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import AdminLayout from '../../components/Admin/Adminlayout'
 import { useTheme } from '../../contexts/ThemeContext'
 import { supabase } from '../../lib/supabase'
+import { getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 import {
   Search, Filter, Eye, Clock, CheckCircle, AlertCircle,
   ChevronDown, MapPin, Package, RefreshCw, Loader2, X,
@@ -36,6 +37,11 @@ interface Delivery {
   completed_at?: string
   delivered_at?: string
   picked_up_at?: string
+  weight_kg?: number | null
+  is_sensitive?: boolean
+  item_category?: string | null
+  delivery_fee?: number | null
+  deliverer_earning?: number | null
 }
 
 const STATUS_CFG: Record<string, { label: string; cls: string; icon: React.ReactNode }> = {
@@ -65,6 +71,14 @@ export default function AdminDeliveries() {
   const [statusFilter, setStatus]   = useState('all')
   const [visible, setVisible]       = useState(false)
   const [selected, setSelected]     = useState<Delivery | null>(null)
+  const [itemUrls, setItemUrls]     = useState<string[]>([])
+  useEffect(() => {
+    setItemUrls([])
+    if (!selected?.id) return
+    let alive = true
+    getItemPhotoUrls([selected.id]).then(m => { if (alive) setItemUrls(m[selected.id] || []) }).catch(() => {})
+    return () => { alive = false }
+  }, [selected?.id])
   const [editStatus, setEditStatus] = useState('')
   const [saving, setSaving]         = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
@@ -358,6 +372,9 @@ export default function AdminDeliveries() {
                   ['Origem',       () => selected.origin_address   || 'N/D'],
                   ['Destino',      () => selected.destination_address || 'N/D'],
                   ['Valor',        () => fmtMZN(Number(selected.estimated_value) || 0)],
+                  ['Peso',         () => selected.weight_kg != null ? `${Number(selected.weight_kg)} kg${selected.is_sensitive ? ' · frágil' : ''}${categoryLabel(selected.item_category) ? ' · ' + categoryLabel(selected.item_category) : ''}` : 'N/D (entrega antiga)'],
+                  ['Taxa',         () => selected.delivery_fee != null ? fmtMZN(Number(selected.delivery_fee)) : 'N/D'],
+                  ['Ganho entregador', () => selected.deliverer_earning != null ? fmtMZN(Number(selected.deliverer_earning)) : 'N/D'],
                   ['Criado em',    () => fmtDate(selected.created_at)],
                   ['Recolhido em', () => fmtDate(selected.picked_up_at)],
                   ['Entregue em',  () => fmtDate(selected.delivered_at)],
@@ -369,6 +386,19 @@ export default function AdminDeliveries() {
                   </div>
                 ))}
               </div>
+
+              {itemUrls.length > 0 && (
+                <div className="mb-5">
+                  <p className={`text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Fotos do produto</p>
+                  <div className="flex gap-2 flex-wrap">
+                    {itemUrls.map(u => (
+                      <a key={u} href={u} target="_blank" rel="noopener noreferrer">
+                        <img src={u} alt="Foto do produto" loading="lazy" className="h-20 w-20 rounded-lg object-cover border border-white/10" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Alterar status */}
               <div className="mb-5">

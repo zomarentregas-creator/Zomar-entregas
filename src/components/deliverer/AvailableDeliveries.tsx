@@ -11,6 +11,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { stagger } from '../Common/MotionKit'
 import '../../styles/zomar-nav.css'
 import { notifyEntrepreneur } from '../../lib/Notificationservice'
+import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,12 @@ interface Delivery {
   estimated_value:     number
   notes:               string | null
   created_at:          string
+  weight_kg?:          number | null
+  is_sensitive?:       boolean
+  item_category?:      string | null
+  delivery_fee?:       number | null
+  deliverer_earning?:  number | null
+  photos?:             string[]
   // enriquecido
   entrepreneur_name?:  string
   entrepreneur_phone?: string
@@ -44,7 +51,7 @@ const fmtRelative = (s: string) => {
   return `há ${Math.floor(h / 24)}d`
 }
 
-const calcFee = (v: number) => Math.round(v * 0.8 * 100) / 100
+const calcFee = (d: Delivery) => delivererEarning(d)
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -83,7 +90,7 @@ export default function AvailableDeliveries() {
       // Disponíveis = ainda sem entregador e em estado 'created' ou 'scheduled'
       const { data, error } = await supabase
         .from('deliveries')
-        .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at')
+        .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, notes, created_at, weight_kg, is_sensitive, item_category, delivery_fee, deliverer_earning')
         .in('current_status', ['created', 'scheduled'])
         .is('deliverer_id', null)
         .order('created_at', { ascending: false })
@@ -104,8 +111,11 @@ export default function AvailableDeliveries() {
         if (profiles) profiles.forEach(p => { eMap[p.user_id] = p })
       }
 
+      const photoMap = await getItemPhotoUrls(list.map(d => d.id)).catch(() => ({} as Record<string, string[]>))
+
       setDeliveries(list.map(d => ({
         ...d,
+        photos: photoMap[d.id] || [],
         entrepreneur_name:  eMap[d.entrepreneur_id]?.full_name,
         entrepreneur_phone: eMap[d.entrepreneur_id]?.phone,
       })))
@@ -279,7 +289,7 @@ export default function AvailableDeliveries() {
       ) : (
         <div className="space-y-3">
           {filtered.map((d, i) => {
-            const fee = calcFee(d.estimated_value)
+            const fee = calcFee(d)
             const isAccepting = accepting === d.id
             return (
               <div key={d.id}
@@ -317,6 +327,39 @@ export default function AvailableDeliveries() {
                         </span>
                       </div>
                     </div>
+
+                    {/* Peso, categoria, sensível */}
+                    {(d.weight_kg != null || d.is_sensitive) && (
+                      <div className="flex flex-wrap gap-1.5 mb-3">
+                        {d.weight_kg != null && (
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full ${dk('bg-white/8 text-gray-300', 'bg-gray-100 text-gray-600')}`}>
+                            {Number(d.weight_kg)} kg
+                          </span>
+                        )}
+                        {categoryLabel(d.item_category) && (
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full ${dk('bg-white/8 text-gray-300', 'bg-gray-100 text-gray-600')}`}>
+                            {categoryLabel(d.item_category)}
+                          </span>
+                        )}
+                        {d.is_sensitive && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 font-semibold">
+                            Frágil / sensível
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Fotos do produto */}
+                    {!!d.photos?.length && (
+                      <div className="flex gap-2 mb-3">
+                        {d.photos.map((u, k) => (
+                          <a key={u} href={u} target="_blank" rel="noreferrer">
+                            <img src={u} alt={`Produto ${k + 1}`} loading="lazy"
+                              className="h-16 w-16 rounded-lg object-cover border border-white/10" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Notas */}
                     {d.notes && (
@@ -392,7 +435,7 @@ export default function AvailableDeliveries() {
               <div className={`flex justify-between pt-2 border-t ${dk('border-white/8', 'border-gray-200')}`}>
                 <span className={`text-xs ${dk('text-gray-400', 'text-gray-500')}`}>O teu ganho</span>
                 <span className={`text-sm font-bold ${dk('text-emerald-400', 'text-emerald-600')}`}>
-                  {fmtMZN(calcFee(confirmModal.estimated_value))}
+                  {fmtMZN(calcFee(confirmModal))}
                 </span>
               </div>
             </div>

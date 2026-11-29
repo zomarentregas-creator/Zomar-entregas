@@ -6,6 +6,7 @@ import {
   ArrowRight, Phone, MapPin, Wallet, Clock, HelpCircle, Bell, Menu,
   Package, CheckCircle, Truck, ChevronRight, Shield, Activity, KeyRound, Navigation,
 } from 'lucide-react'
+import { delivererEarning } from '../../lib/deliveryFee'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { AnimatedNumber, PageSkeleton, stagger } from '../Common/MotionKit'
@@ -32,6 +33,7 @@ interface ActiveDelivery {
   destination_address: string
   current_status: string
   estimated_value: number
+  deliverer_earning?: number | null
   created_at: string
   entrepreneur_name?: string
   entrepreneur_phone?: string
@@ -49,7 +51,7 @@ const STEPS: Record<string, { label: string; hint: string; step: number }> = {
 const fmtMZN = (v: number) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(v)
 
-const calcFee = (v: number) => Math.round(v * 0.8 * 100) / 100
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
 
 const formatTime = (h: number | null) => {
   if (!h) return '—'
@@ -86,7 +88,7 @@ export default function DelivererDashboard() {
 
       const [{ data: allDels }, { data: profileData }, { count: unreadCount }] = await Promise.all([
         supabase.from('deliveries')
-          .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, created_at, updated_at, completed_at')
+          .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, deliverer_earning, created_at, updated_at, completed_at')
           .eq('deliverer_id', user.id)
           .order('created_at', { ascending: false }),
         supabase.from('profiles').select('trust_score, phone_verified').eq('user_id', user.id).single(),
@@ -98,8 +100,8 @@ export default function DelivererDashboard() {
       const act = all.filter(d => ['accepted', 'in_progress', 'picked_up'].includes(d.current_status))
       const todayCompleted = completed.filter(d => d.completed_at && new Date(d.completed_at) >= today)
 
-      const totalEarnings = completed.reduce((s, d) => s + calcFee(d.estimated_value || 0), 0)
-      const todayEarnings = todayCompleted.reduce((s, d) => s + calcFee(d.estimated_value || 0), 0)
+      const totalEarnings = completed.reduce((s, d) => s + calcFee(d), 0)
+      const todayEarnings = todayCompleted.reduce((s, d) => s + calcFee(d), 0)
 
       let avgTime: number | null = null
       const durs = completed
@@ -241,7 +243,7 @@ export default function DelivererDashboard() {
                 <p className={`font-bold truncate ${strong}`}>{current.entrepreneur_name || 'Cliente'}</p>
                 <p className={`text-sm truncate ${subtle}`}>{current.item_type} · {stepInfo.hint}</p>
               </div>
-              <p className="text-sm font-bold text-emerald-500 flex-shrink-0">{fmtMZN(calcFee(current.estimated_value || 0))}</p>
+              <p className="text-sm font-bold text-emerald-500 flex-shrink-0">{fmtMZN(calcFee(current))}</p>
             </div>
 
             {/* Trajecto */}
