@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { captchaOptions } from '../lib/captcha'
 
 // ============================================
 // TIPOS E INTERFACES
@@ -284,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       setLoading(true)
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: await captchaOptions() })
 
       if (error) {
         console.error('❌ AuthContext - Erro no login:', error.message)
@@ -330,7 +331,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         options: {
-          data: { full_name: fullName, role, phone: phone || '' }
+          data: { full_name: fullName, role, phone: phone || '' },
+          ...(await captchaOptions())
         }
       })
 
@@ -408,7 +410,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = async (email: string) => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`
+        redirectTo: `${window.location.origin}/reset-password`,
+        ...(await captchaOptions())
       })
       if (error) return { success: false, error: error.message }
       return { success: true }
