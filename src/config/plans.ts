@@ -10,6 +10,7 @@ export interface Plan {
   price:            number          // MZN/mês
   max_deliveries:   number          // 999_999 = ilimitado
   coverage:         number          // cobertura máxima em MZN
+  fee_discount_pct: number          // desconto (%) em todas as taxas de entrega; a taxa sai sempre do saldo
   color:            'blue' | 'emerald' | 'purple'
   badge?:           string
   popular?:         boolean
@@ -26,12 +27,12 @@ export const PLANS: Plan[] = [
     description:     'Para empreendedores iniciantes',
     price:           750,
     max_deliveries:  30,
+    fee_discount_pct: 5,
     coverage:        30_000,
     color:           'blue',
     stripe_price_id: 'price_1UekFdRenJICpc39WKIqWLNo', // Stripe (modo teste); trocar pelos IDs live em produção
     features: [
-      '30 entregas por mês',
-      'Entregas extra: 28 MZN cada',
+      '5% de desconto em todas as taxas de entrega',
       'Suporte por e-mail em 24h',
       'Rastreamento básico',
       'Cobertura até 30 000 MZN',
@@ -44,14 +45,14 @@ export const PLANS: Plan[] = [
     description:     'Para negócios em crescimento',
     price:           2_200,
     max_deliveries:  100,
+    fee_discount_pct: 10,
     coverage:        100_000,
     color:           'emerald',
     popular:         true,
     badge:           'POPULAR',
     stripe_price_id: 'price_1UekFfRenJICpc39tcCQk4Am', // Stripe (modo teste); trocar pelos IDs live em produção
     features: [
-      '100 entregas por mês',
-      'Entregas extra: 22 MZN cada',
+      '10% de desconto em todas as taxas de entrega',
       'Suporte prioritário em 12h',
       'Rastreamento em tempo real',
       'Cobertura até 100 000 MZN',
@@ -65,12 +66,13 @@ export const PLANS: Plan[] = [
     description:     'Para grandes volumes e equipas',
     price:           3_800,
     max_deliveries:  999_999,
+    fee_discount_pct: 10,
     coverage:        500_000,
     color:           'purple',
     badge:           'RECOMENDADO',
     stripe_price_id: 'price_1UekFgRenJICpc39btxAV7Zs', // Stripe (modo teste); trocar pelos IDs live em produção
     features: [
-      'Entregas ilimitadas',
+      '10% de desconto em todas as taxas de entrega',
       'Suporte 24/7 dedicado',
       'Rastreamento avançado',
       'Cobertura até 500 000 MZN',

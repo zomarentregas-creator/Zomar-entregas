@@ -175,7 +175,6 @@ export default function SubscriptionPage() {
   const isActive     = sub?.status === 'active' || sub?.status === 'trialing'
   const isPending    = sub?.status === 'pending'
   const isCanceled   = sub?.status === 'canceled'
-  const usagePct     = sub && sub.max_deliveries < 999_999 ? Math.min(100, Math.round((sub.current_usage / sub.max_deliveries) * 100)) : 0
   const subStatus    = sub ? (STATUS_CFG[sub.status] || STATUS_CFG.pending) : null
   const hasPaidByCard = sub?.payment_method === 'stripe'
 
@@ -242,8 +241,8 @@ export default function SubscriptionPage() {
             {isActive && (
               <div className="grid grid-cols-3 gap-3 mb-4">
                 {[
-                  { icon:<Package size={13}/>,   bg:dk('bg-emerald-500/10','bg-emerald-50'), color:'text-emerald-400', label:'Usadas',   value:`${sub.current_usage}${sub.max_deliveries<999_999?` / ${sub.max_deliveries}`:''}` },
-                  { icon:<TrendingUp size={13}/>, bg:dk('bg-blue-500/10','bg-blue-50'),      color:'text-blue-400',    label:'Restantes', value:sub.max_deliveries>=999_999?'∞':String(Math.max(0,sub.max_deliveries-sub.current_usage)) },
+                  { icon:<Package size={13}/>,   bg:dk('bg-emerald-500/10','bg-emerald-50'), color:'text-emerald-400', label:'Desconto',  value:`${PLAN_MAP[sub.plan_id.replace(/^plan_/, '')]?.fee_discount_pct ?? 0}% nas taxas` },
+                  { icon:<TrendingUp size={13}/>, bg:dk('bg-blue-500/10','bg-blue-50'),      color:'text-blue-400',    label:'Entregas feitas', value:String(sub.current_usage) },
                   { icon:<Calendar size={13}/>,   bg:dk('bg-purple-500/10','bg-purple-50'),  color:'text-purple-400',  label:'Renovação', value:fmtDate(sub.renewal_date) },
                 ].map(({icon,bg,color,label,value})=>(
                   <div key={label} className={`flex items-center gap-2.5 p-3 rounded-xl ${dk('bg-white/4','bg-gray-50')}`}>
@@ -254,15 +253,6 @@ export default function SubscriptionPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-
-            {isActive && sub.max_deliveries<999_999 && (
-              <div className="mb-4">
-                <div className={`flex justify-between text-xs mb-1 ${dk('text-gray-500','text-gray-400')}`}><span>Uso do plano</span><span>{usagePct}%</span></div>
-                <div className={`w-full rounded-full h-2 ${dk('bg-white/8','bg-gray-200')}`}>
-                  <div className={`h-2 rounded-full transition-all ${usagePct>80?'bg-red-500':usagePct>50?'bg-yellow-500':'bg-emerald-500'}`} style={{width:`${usagePct}%`}}/>
-                </div>
               </div>
             )}
 
@@ -316,7 +306,7 @@ export default function SubscriptionPage() {
                     {plan.stripe_price_id && <><span className="mx-1">·</span><CreditCard size={10}/> Cartão</>}
                   </div>
                   <div className={`space-y-1.5 mb-4 text-xs ${dk('bg-white/3','bg-gray-50')} rounded-xl p-3`}>
-                    <div className={`flex items-center gap-1.5 ${dk('text-gray-400','text-gray-600')}`}><Truck size={11}/>{plan.max_deliveries<999_999?`${plan.max_deliveries} entregas/mês`:'Ilimitadas'}</div>
+                    <div className={`flex items-center gap-1.5 ${dk('text-gray-400','text-gray-600')}`}><Truck size={11}/>{plan.fee_discount_pct}% de desconto nas taxas</div>
                     <div className={`flex items-center gap-1.5 ${dk('text-gray-400','text-gray-600')}`}><Shield size={11}/>Cobertura até {formatMZN(plan.coverage)}</div>
                   </div>
                   <ul className="space-y-2 flex-1 mb-5">

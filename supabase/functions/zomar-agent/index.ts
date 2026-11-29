@@ -382,8 +382,8 @@ async function buildProposal(ctx: Ctx, name: string, raw: Record<string, unknown
     const { data: ps } = await ctx.db.from('platform_settings').select('max_delivery_value').limit(1).maybeSingle()
     const max = Number(ps?.max_delivery_value) || 1_000_000
     if (value > max) throw new Error(`O valor máximo por entrega é ${mzn(max)}.`)
-    const args = { item_type: item, origin_address: from, destination_address: to, estimated_value: value, notes }
-    return { id, name, args, summary: `Criar entrega de "${item}"\nDe: ${from}\nPara: ${to}\nValor declarado: ${mzn(value)}${notes ? `\nNotas: ${notes}` : ''}` }
+    const args = { item_type: item, origin_address: from, destination_address: to, estimated_value: value, weight_kg: weight, is_sensitive: sensitive, notes }
+    return { id, name, args, summary: `Criar entrega de "${item}"\nDe: ${from}\nPara: ${to}\nPeso: ${weight} kg${sensitive ? ' (frágil)' : ''}\nValor declarado: ${mzn(value)}${notes ? `\nNotas: ${notes}` : ''}` }
   }
 
   if (name === 'cancel_delivery' || name === 'accept_delivery' || name === 'mark_picked_up' || name === 'report_problem') {
@@ -444,8 +444,9 @@ async function executeAction(ctx: Ctx, name: string, a: Record<string, unknown>)
         entrepreneur_id: ctx.userId, item_type: args.item_type, origin_address: args.origin_address,
         destination_address: args.destination_address, estimated_value: args.estimated_value,
         notes: args.notes || null, current_status: 'created',
+        weight_kg: args.weight_kg, is_sensitive: !!args.is_sensitive,
       }).select('id').single()
-      if (error) throw new Error(error.message.includes('limite') || error.message.includes('assinatura') ? error.message : 'Não foi possível criar a entrega. Verifique o seu plano.')
+      if (error) throw new Error(/limite|assinatura|[Ss]aldo|peso/.test(error.message) ? error.message : 'Não foi possível criar a entrega. Verifique o seu saldo.')
       await ctx.db.from('delivery_checkpoints').insert({ delivery_id: data.id, status: 'created', description: 'Entrega criada pelo assistente', created_at: now })
       return { text: `Entrega criada (#${shortId(data.id)}). Os entregadores já a podem ver. Quando quiser, peça-me o código de confirmação.`, links: [{ label: 'Ver entrega', path: `/entrepreneur/delivery/${data.id}` }] }
     }
@@ -518,17 +519,19 @@ async function rulesEngine(ctx: Ctx, text: string): Promise<{ reply: string; pro
   if (ctx.role === 'entrepreneur' && /(criar|nova|enviar|registar)\b.*\bentrega/.test(t)) {
     // Forma sem ambiguidade: "criar entrega: <item>, de <origem> para <destino>, valor <MZN>"
     // Sem vírgulas, o item é tudo até ao último " de " antes de " para ".
-    const m = text.match(/entrega:?\s*(?:de\s+)?(.+?),\s*de\s+(.+?)\s+para\s+(.+?),?\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
-      ?? text.match(/entrega\s+(?:de\s+)?(.+)\s+de\s+(.+?)\s+para\s+(.+?)\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
+    const wm = text.match(/[,;]?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i)
+    const t2 = wm ? text.replace(wm[0], '') : text
+    const m = t2.match(/entrega:?\s*(?:de\s+)?(.+?),\s*de\s+(.+?)\s+para\s+(.+?),?\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
+      ?? t2.match(/entrega\s+(?:de\s+)?(.+)\s+de\s+(.+?)\s+para\s+(.+?)\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
     if (m) {
       const value = Number(m[4].trim().replace(/\s/g, '').replace(/[.,]+$/, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'))
       try {
-        const proposal = await buildProposal(ctx, 'create_delivery', { item_type: m[1], origin_address: m[2], destination_address: m[3], estimated_value: value })
+        const proposal = await buildProposal(ctx, 'create_delivery', { item_type: m[1], origin_address: m[2], destination_address: m[3], estimated_value: value, weight_kg: wm ? Number(wm[1].replace(',', '.')) : undefined })
         return { reply: 'Preparei esta entrega. Confirme para a criar:', proposal }
       } catch (e) { return { reply: (e as Error).message } }
     }
     return {
-      reply: 'Para criar uma entrega diga-me, numa só frase:\n"Criar entrega: [item], de [origem] para [destino], valor [MZN]"\n\nExemplo: criar entrega: 2 caixas de roupa, de Matola Fomento para Polana, valor 3500.\nTambém pode usar o formulário completo.',
+      reply: 'Para criar uma entrega diga-me, numa só frase:\n"Criar entrega: [item], de [origem] para [destino], valor [MZN], [peso] kg"\n\nExemplo: criar entrega: 2 caixas de roupa, de Matola Fomento para Polana, valor 3500, 3 kg.\nTambém pode usar o formulário completo.',
       links: [{ label: 'Abrir formulário', path: '/entrepreneur/new-delivery' }],
     }
   }

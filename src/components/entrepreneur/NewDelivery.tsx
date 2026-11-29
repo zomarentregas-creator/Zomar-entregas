@@ -109,6 +109,7 @@ export default function NewDelivery() {
   const [checkingPlan, setCheckingPlan] = useState(true)
   const [subscription, setSubscription] = useState<ActiveSubscription | null>(null)
   const [creditBalance, setCreditBalance] = useState(0)
+  const [discountPct, setDiscountPct] = useState(0)
   const [error,        setError]        = useState<string | null>(null)
 
   // Pós-criação
@@ -134,6 +135,10 @@ export default function NewDelivery() {
         .limit(1)
         .maybeSingle()
       setSubscription(data ?? null)
+      if (data?.plan_id) {
+        const { data: pl } = await supabase.from('plans').select('fee_discount_pct').eq('id', data.plan_id).maybeSingle()
+        setDiscountPct(Number(pl?.fee_discount_pct || 0))
+      } else setDiscountPct(0)
       const { data: cr } = await supabase.from('delivery_credits').select('balance').eq('user_id', user.id).maybeSingle()
       setCreditBalance(Number(cr?.balance || 0))
     } catch {
@@ -162,12 +167,7 @@ export default function NewDelivery() {
 
   // ── Dados derivados ────────────────────────────────────────────────────────
   const maxCoverage     = subscription ? (PLAN_COVERAGE[subscription.plan_id] ?? DEFAULT_COVERAGE) : DEFAULT_COVERAGE
-  const deliveriesUsed  = subscription?.current_usage  ?? 0
-  const deliveriesTotal = subscription?.max_deliveries ?? 0
-  const remainingDels   = Math.max(0, deliveriesTotal - deliveriesUsed)
-  const usagePct        = deliveriesTotal > 0 && deliveriesTotal < 999999
-    ? Math.min(100, Math.round((deliveriesUsed / deliveriesTotal) * 100))
-    : 0
+  const payable = (fee: number) => Math.round(fee * (1 - discountPct / 100) * 100) / 100
 
   // ── Validação ──────────────────────────────────────────────────────────────
   const validateWindow = (): string | null => {
@@ -204,15 +204,10 @@ export default function NewDelivery() {
 
     const validationError = validate()
     if (validationError) { setError(validationError); return }
-    const planUsable = !!subscription && !(deliveriesTotal > 0 && deliveriesTotal < 999999 && remainingDels <= 0)
-    if (!planUsable) {
-      const fee = computeFee(pricing, parseFloat(weightKg), isSensitive)
-      if (creditBalance < fee) {
-        setError(subscription
-          ? `Limite de entregas do plano atingido e o saldo (${fmtMZN(creditBalance)}) não chega para a taxa (${fmtMZN(fee)}).`
-          : `Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
-        return
-      }
+    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive))
+    if (creditBalance < fee) {
+      setError(`Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
+      return
     }
 
     setLoading(true)
@@ -325,17 +320,17 @@ export default function NewDelivery() {
   )
 
   // ── Sem plano ──────────────────────────────────────────────────────────────
-  if (!subscription && creditBalance <= 0) return (
+  if (creditBalance <= 0) return (
     <div className="max-w-2xl mx-auto">
       <div className={`rounded-2xl border p-8 text-center ${dk('bg-[#121212] border-red-500/20', 'bg-white border-red-200 shadow-sm')}`}>
         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${dk('bg-red-500/10', 'bg-red-50')}`}>
           <Lock className="text-red-400" size={28} />
         </div>
         <h2 className={`text-xl font-bold mb-2 ${dk('text-white', 'text-gray-900')}`}>
-          Plano Necessário
+          Saldo Necessário
         </h2>
         <p className={`text-sm mb-6 ${dk('text-gray-400', 'text-gray-500')}`}>
-          Precisas de um plano activo ou de um pacote pré-pago para criar entregas.
+          Para criar entregas precisas de saldo. Compra um pacote pré-pago; os planos mensais dão desconto em todas as taxas.
         </p>
         <button
           onClick={() => navigate('/entrepreneur/subscription')}
@@ -458,20 +453,8 @@ export default function NewDelivery() {
                 {subscription ? subscription.plan_name : 'Saldo pré-pago'}
               </h3>
               <p className={`text-sm mt-0.5 ${dk('text-gray-400', 'text-gray-500')}`}>
-                {!subscription ? (
-                  <span className={dk('text-emerald-400', 'text-emerald-600')}>{fmtMZN(creditBalance)} disponíveis para taxas</span>
-                ) : deliveriesTotal > 0 && deliveriesTotal < 999999 ? (
-                  <>
-                    <span className={`font-bold ${dk('text-emerald-400', 'text-emerald-600')}`}>
-                      {remainingDels}
-                    </span>
-                    {' '}de {deliveriesTotal} entregas restantes
-                  </>
-                ) : (
-                  <span className={dk('text-emerald-400', 'text-emerald-600')}>
-                    Entregas ilimitadas
-                  </span>
-                )}
+                <span className={dk('text-emerald-400', 'text-emerald-600')}>{fmtMZN(creditBalance)} disponíveis para taxas</span>
+                {discountPct > 0 && <span className={dk('text-gray-400', 'text-gray-500')}> · {discountPct}% de desconto no plano</span>}
               </p>
             </div>
           </div>
@@ -485,27 +468,6 @@ export default function NewDelivery() {
           </div>
         </div>
 
-        {deliveriesTotal > 0 && deliveriesTotal < 999999 && (
-          <div>
-            <div className={`flex justify-between text-xs mb-1 ${dk('text-gray-500', 'text-gray-400')}`}>
-              <span>Uso do plano</span>
-              <span>{usagePct}%</span>
-            </div>
-            <div className={`w-full rounded-full h-2 ${dk('bg-white/10', 'bg-gray-200')}`}>
-              <div
-                className={`h-2 rounded-full transition-all duration-500 ${
-                  usagePct > 80 ? 'bg-red-500' : usagePct > 50 ? 'bg-yellow-500' : 'bg-emerald-500'
-                }`}
-                style={{ width: `${usagePct}%` }}
-              />
-            </div>
-            {remainingDels <= 5 && remainingDels > 0 && (
-              <p className={`text-xs mt-1.5 ${dk('text-yellow-400', 'text-yellow-600')}`}>
-                ⚠ Apenas {remainingDels} entrega{remainingDels !== 1 ? 's' : ''} restante{remainingDels !== 1 ? 's' : ''}
-              </p>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Formulário */}
@@ -633,11 +595,11 @@ export default function NewDelivery() {
                 <div>
                   <p className={`text-xs uppercase tracking-wider ${dk('text-gray-400', 'text-gray-500')}`}>Taxa de entrega</p>
                   <p className={`text-[11px] mt-0.5 ${dk('text-gray-500', 'text-gray-400')}`}>
-                    {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra. Não inclui a distância.
+                    {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra. Não inclui a distância.{discountPct > 0 && ok ? ` Desconto do plano: ${discountPct}%.` : ''}
                   </p>
                 </div>
                 <p className={`text-2xl font-black ${dk('text-emerald-400', 'text-emerald-700')}`}>
-                  {ok ? fmtMZN(computeFee(pricing, w, isSensitive)) : '—'}
+                  {ok ? fmtMZN(payable(computeFee(pricing, w, isSensitive))) : '—'}
                 </p>
               </div>
             )
@@ -894,10 +856,7 @@ export default function NewDelivery() {
           </button>
           <button
             type="submit"
-            disabled={
-              loading ||
-              (deliveriesTotal > 0 && deliveriesTotal < 999999 && remainingDels <= 0)
-            }
+            disabled={loading}
             className={`zm-press zm-sheen flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-40 ${
               isScheduled
                 ? dk('bg-blue-500 hover:bg-blue-400 text-white', 'bg-blue-600 hover:bg-blue-700 text-white')
@@ -906,8 +865,6 @@ export default function NewDelivery() {
           >
             {loading ? (
               <><Loader2 size={16} className="animate-spin" /> A criar…</>
-            ) : deliveriesTotal > 0 && deliveriesTotal < 999999 && remainingDels <= 0 ? (
-              'Limite atingido'
             ) : isScheduled ? (
               <><Calendar size={16} /> Agendar Entrega <ArrowRight size={16} /></>
             ) : (
