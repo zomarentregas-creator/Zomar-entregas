@@ -15,6 +15,7 @@ import ReportProblemModal from '../shared/ReportProblemModal'
 import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
 import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 import WeightAdjustment from './WeightAdjustment'
+import RateDelivery from './RateDelivery'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -613,6 +614,16 @@ export default function DeliveryDetails() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Avaliação do entregador */}
+      {isDone && delivery.deliverer_id && (
+        <RateDelivery
+          deliveryId={delivery.id}
+          isOwner={!isDeliverer && delivery.entrepreneur_id === user?.id}
+          isDeliverer={isDeliverer}
+          dark={isDarkMode}
+        />
       )}
 
       {/* Correcção de peso */}

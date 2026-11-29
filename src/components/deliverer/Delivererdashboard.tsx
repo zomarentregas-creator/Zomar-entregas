@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { AnimatedNumber, PageSkeleton, stagger } from '../Common/MotionKit'
 import { spotlight } from '../../hooks/useMotion'
+import { delivererLevel, type DelivererStats } from '../../lib/delivererLevel'
 import '../../styles/zomar-nav.css'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -78,6 +79,7 @@ export default function DelivererDashboard() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [active, setActive] = useState<ActiveDelivery[]>([])
   const [profile, setProfile] = useState<{ trust_score: number; phone_verified: boolean } | null>(null)
+  const [quality, setQuality] = useState<DelivererStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [unread, setUnread] = useState(0)
 
@@ -136,6 +138,8 @@ export default function DelivererDashboard() {
       })))
       setProfile({ trust_score: profileData?.trust_score ?? 5.0, phone_verified: profileData?.phone_verified ?? false })
       setUnread(unreadCount || 0)
+      const { data: q } = await supabase.rpc('my_deliverer_stats')
+      if (q) setQuality(q as DelivererStats)
     } catch (e) {
       console.error(e)
     } finally {
@@ -365,6 +369,23 @@ export default function DelivererDashboard() {
                 : profile.trust_score >= 4 ? 'Moderado — melhora a taxa de conclusão'
                 : 'Baixo — risco de suspensão'}
             </p>
+            {quality && (() => {
+              const lv = delivererLevel(quality)
+              return (
+                <div className={`mt-3 pt-3 border-t ${dk('border-white/[0.07]', 'border-gray-200')}`}>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ background: lv.color + '22', color: lv.color }}>Nível {lv.label}</span>
+                    <span className={`text-xs ${subtle}`}>
+                      {quality.completed} concluída{quality.completed === 1 ? '' : 's'}
+                      {quality.rating_n > 0 ? ` · ${quality.rating_avg?.toFixed(1)} ★ (${quality.rating_n})` : ' · sem avaliações'}
+                      {quality.problems > 0 ? ` · ${quality.problems} problema${quality.problems === 1 ? '' : 's'}` : ''}
+                    </span>
+                  </div>
+                  {lv.next && <p className={`text-[11px] ${subtle}`}>Próximo nível — {lv.next}.</p>}
+                  <p className={`text-[11px] mt-1 ${subtle}`}>A nota sobe com boas avaliações dos clientes e entregas concluídas, e desce com problemas.</p>
+                </div>
+              )
+            })()}
           </section>
         )}
 
