@@ -5,13 +5,14 @@ import {
   ArrowLeft, Package, MapPin, DollarSign, Clock,
   CheckCircle, AlertCircle, Truck, KeyRound, Shield,
   User, Calendar, RefreshCw, Loader2, Copy, Eye, EyeOff,
-  XCircle, ShieldCheck, Phone, X,
+  XCircle, ShieldCheck, Phone, X, Camera,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import TrackingTimeline from '../shared/TrackingTimeline'
 import { buildSteps, trackingUrl, trackingShareText } from '../../lib/tracking'
 import ReportProblemModal from '../shared/ReportProblemModal'
+import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -110,6 +111,8 @@ export default function DeliveryDetails() {
   const [actionModal,  setActionModal]  = useState<'collect' | 'deliver' | null>(null)
   const [reportOpen,   setReportOpen]   = useState(false)
   const [codeInput,    setCodeInput]    = useState('')
+  const [proofFile,    setProofFile]    = useState<File | null>(null)
+  const [proofUrls,    setProofUrls]    = useState<string[]>([])
   const [codeError,    setCodeError]    = useState('')
   const [actionLoading,setActionLoading]= useState(false)
   const [feedback,     setFeedback]     = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
@@ -228,6 +231,12 @@ export default function DeliveryDetails() {
           setActionLoading(false)
           return
         }
+        // Foto de prova (opcional): enviada antes de concluir; se falhar, não bloqueia
+        let proofWarn = ''
+        if (proofFile) {
+          const perr = await uploadDeliveryProof(delivery.id, proofFile)
+          if (perr) proofWarn = ' (a foto de prova não foi enviada)'
+        }
         const { data, error } = await supabase.rpc('verify_delivery_code', {
           p_delivery_id:  delivery.id,
           p_code:         codeInput.trim().toUpperCase(),
@@ -240,9 +249,10 @@ export default function DeliveryDetails() {
           return
         }
 
-        setFeedback({ type: 'ok', msg: '✅ Entrega concluída com sucesso!' })
+        setFeedback({ type: 'ok', msg: '✅ Entrega concluída com sucesso!' + proofWarn })
         setActionModal(null)
         setCodeInput('')
+        setProofFile(null)
         load()
       }
     } catch (e: any) {
@@ -251,6 +261,14 @@ export default function DeliveryDetails() {
       setActionLoading(false)
     }
   }
+
+  // Fotos de prova (partes da entrega) — URLs temporárias
+  useEffect(() => {
+    if (!delivery?.id) return
+    let alive = true
+    getDeliveryProofUrls(delivery.id).then(u => { if (alive) setProofUrls(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [delivery?.id, delivery?.current_status])
 
   // ── Loading / Error ─────────────────────────────────────────────────────────
   if (loading) return (
@@ -575,6 +593,23 @@ export default function DeliveryDetails() {
         </div>
       )}
 
+      {/* Prova de entrega */}
+      {proofUrls.length > 0 && (
+        <div className={`${card} p-5`}>
+          <h3 className={`text-xs font-bold uppercase tracking-wider mb-3 ${dk('text-gray-500', 'text-gray-400')}`}>
+            Prova de entrega
+          </h3>
+          <div className="flex flex-wrap gap-3">
+            {proofUrls.map(u => (
+              <a key={u} href={u} target="_blank" rel="noopener noreferrer">
+                <img src={u} alt="Foto de prova de entrega" loading="lazy"
+                  className="w-28 h-28 object-cover rounded-xl border border-white/10" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Progresso + partilha do rastreio */}
       {delivery && (
         <div className={`${card} p-5`}>
@@ -680,11 +715,17 @@ export default function DeliveryDetails() {
                     <AlertCircle size={11}/> {codeError}
                   </p>
                 )}
+                <label className={`mt-3 flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed text-xs font-medium cursor-pointer ${dk('border-white/20 text-gray-300 hover:bg-white/5', 'border-gray-300 text-gray-600 hover:bg-gray-50')}`}>
+                  <Camera size={14}/>
+                  {proofFile ? 'Foto pronta — toque para trocar' : 'Tirar foto de prova (opcional)'}
+                  <input type="file" accept="image/*" capture="environment" className="hidden"
+                    onChange={e => setProofFile(e.target.files?.[0] ?? null)} />
+                </label>
               </div>
             )}
 
             <div className="flex gap-2">
-              <button onClick={() => { setActionModal(null); setCodeInput(''); setCodeError('') }}
+              <button onClick={() => { setActionModal(null); setCodeInput(''); setCodeError(''); setProofFile(null) }}
                 className={`flex-1 py-2.5 rounded-xl text-sm font-medium border ${dk('border-white/10 text-gray-300 hover:bg-white/5', 'border-gray-200 text-gray-600 hover:bg-gray-50')}`}>
                 Cancelar
               </button>
