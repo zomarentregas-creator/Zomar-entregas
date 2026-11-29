@@ -1,5 +1,6 @@
 // src/components/deliverer/Delivererdashboard.tsx
 // @version 5.0 — mobile-first, alinhado com o novo início do cliente
+import VerificationCard from './VerificationCard'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -205,6 +206,8 @@ export default function DelivererDashboard() {
           className="w-full h-14 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-bold text-base flex items-center justify-center gap-2 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] transition-all">
           Ver entregas disponíveis <ArrowRight size={18} />
         </button>
+
+        <VerificationCard dark={isDarkMode} />
 
         {/* Aviso telefone */}
         {profile && !profile.phone_verified && (

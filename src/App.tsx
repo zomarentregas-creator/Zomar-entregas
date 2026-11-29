@@ -32,6 +32,7 @@ import AdminSettings from './pages/admin/AdminSettings'
 import AdminSubscriptions from './pages/Adminsubscriptions'
 import AdminWithdrawals from './pages/admin/AdminWithdrawals'
 import AdminFinance from './pages/admin/AdminFinance'
+import AdminVerifications from './pages/admin/AdminVerifications'
 import AdminActivityLog from './pages/admin/AdminActivityLog'
 import AdminBroadcast from './pages/admin/AdminBroadcast'
 import AdminMural from './pages/admin/AdminMural'
@@ -322,6 +323,7 @@ export default function App() {
             <Route path="subscriptions" element={<AdminSubscriptions />} />
             <Route path="withdrawals" element={<AdminWithdrawals />} />
             <Route path="finance" element={<AdminFinance />} />
+            <Route path="verifications" element={<AdminVerifications />} />
             <Route path="broadcast" element={<AdminBroadcast />} />
             <Route path="mural" element={<AdminMural />} />
             <Route path="activity-log" element={<AdminActivityLog />} />

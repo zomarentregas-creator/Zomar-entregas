@@ -11,7 +11,7 @@ import { supabase } from '../../lib/supabase'
 import {
   LayoutDashboard, Users, Package, Settings, LogOut,
   Menu, X, Shield, ChevronRight, Sun, Moon, Bell,
-  CreditCard, Activity, Banknote, Megaphone, TrendingUp,
+  CreditCard, Activity, Banknote, Megaphone, TrendingUp, ShieldCheck,
 } from 'lucide-react'
 
 interface AdminLayoutProps { children: React.ReactNode }
@@ -22,6 +22,7 @@ const navItems = [
   { path: '/admin/deliveries',    label: 'Entregas',      icon: Package         },
   { path: '/admin/subscriptions', label: 'Subscrições',   icon: CreditCard      },
   { path: '/admin/withdrawals',   label: 'Levantamentos', icon: Banknote        },
+  { path: '/admin/verifications', label: 'Verificações',  icon: ShieldCheck     },
   { path: '/admin/finance',       label: 'Financeiro',    icon: TrendingUp      },
   { path: '/admin/broadcast',     label: 'Notificações',  icon: Bell            },
   { path: '/admin/mural',         label: 'Mural/Feedback', icon: Megaphone      },
@@ -41,11 +42,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   useEffect(() => {
     let off = false
     const run = async () => {
-      const [a, b] = await Promise.all([
+      const [a, b, c] = await Promise.all([
         supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('withdrawals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('document_status', 'pending'),
       ])
-      if (!off) setCounts({ '/admin/subscriptions': a.count ?? 0, '/admin/withdrawals': b.count ?? 0 })
+      if (!off) setCounts({ '/admin/subscriptions': a.count ?? 0, '/admin/withdrawals': b.count ?? 0, '/admin/verifications': c.count ?? 0 })
     }
     void run()
     const t = window.setInterval(run, 30_000)
