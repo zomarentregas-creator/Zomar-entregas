@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { fetchRemoteSettings } from '../../lib/preferences'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
+import SavedPlacesBar from './SavedPlacesBar'
+import { fetchPlaces, type SavedPlace, type RepeatDraft } from '../../lib/savedPlaces'
 import {
   MapPin, Package, DollarSign, Shield,
   AlertCircle, CheckCircle, ArrowRight,
@@ -108,6 +110,33 @@ export default function NewDelivery() {
     fetchZoneFee(originZone, destZone).then(r => { if (live) { setZoneFee(r.fee); setZoneErr(r.error) } })
     return () => { live = false }
   }, [originZone, destZone])
+
+  // Endereços guardados e "Repetir entrega"
+  const location = useLocation()
+  const [places, setPlaces] = useState<SavedPlace[]>([])
+  const loadPlaces = useCallback(() => { fetchPlaces().then(setPlaces).catch(() => {}) }, [])
+  useEffect(() => { loadPlaces() }, [loadPlaces])
+  useEffect(() => {
+    const r = (location.state as { repeat?: RepeatDraft } | null)?.repeat
+    if (!r) return
+    setItemType(r.item_type ?? ''); setOriginAddress(r.origin_address ?? ''); setDestinationAddress(r.destination_address ?? '')
+    setOriginZone(r.origin_zone ?? ''); setDestZone(r.destination_zone ?? '')
+    setWeightKg(r.weight_kg != null ? String(r.weight_kg) : ''); setIsSensitive(!!r.is_sensitive)
+    setItemCategory(r.item_category ?? ''); setEstimatedValue(r.estimated_value != null ? String(r.estimated_value) : '')
+    setNotes(r.notes ?? '')
+    navigate(location.pathname, { replace: true, state: null })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const pickPlace = (kind: 'origin' | 'dest', p: SavedPlace) => {
+    if (kind === 'origin') { setOriginAddress(p.address); setOriginZone(p.zone) }
+    else {
+      setDestinationAddress(p.address); setDestZone(p.zone)
+      if (p.contact_name || p.contact_phone) {
+        const line = `Destinatário: ${[p.contact_name, p.contact_phone].filter(Boolean).join(' · ')}`
+        setNotes(n => (n.includes(line) ? n : n ? `${n}\n${line}` : line))
+      }
+    }
+  }
 
   // Pré-visualizações das fotos (libertadas quando mudam)
   useEffect(() => {
@@ -533,7 +562,7 @@ export default function NewDelivery() {
               setter:      setOriginAddress,
               color:       'text-emerald-400',
               placeholder: 'Rua, número, bairro…',
-              zone: originZone, setZone: setOriginZone, zoneLabel: 'Zona de recolha',
+              zone: originZone, setZone: setOriginZone, zoneLabel: 'Zona de recolha', kind: 'origin' as const,
             },
             {
               label:       'Endereço de Destino',
@@ -541,9 +570,9 @@ export default function NewDelivery() {
               setter:      setDestinationAddress,
               color:       'text-orange-400',
               placeholder: 'Rua, número, bairro…',
-              zone: destZone, setZone: setDestZone, zoneLabel: 'Zona de entrega',
+              zone: destZone, setZone: setDestZone, zoneLabel: 'Zona de entrega', kind: 'dest' as const,
             },
-          ].map(({ label, value, setter, color, placeholder, zone, setZone, zoneLabel }) => (
+          ].map(({ label, value, setter, color, placeholder, zone, setZone, zoneLabel, kind }) => (
             <div key={label}>
               <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
                 {label} <span className="text-red-400">*</span>
@@ -567,6 +596,10 @@ export default function NewDelivery() {
                 <option value="">{zoneLabel}…</option>
                 {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
               </select>
+              <SavedPlacesBar
+                places={places} address={value} zone={zone} withContact={kind === 'dest'}
+                dark={isDarkMode} onPick={p => pickPlace(kind, p)} onChanged={loadPlaces}
+              />
             </div>
           ))}
         </div>

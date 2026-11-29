@@ -17,6 +17,7 @@ import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/del
 import WeightAdjustment from './WeightAdjustment'
 import RateDelivery from './RateDelivery'
 import TipDelivery from './TipDelivery'
+import type { RepeatDraft } from '../../lib/savedPlaces'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -40,6 +41,8 @@ interface DeliveryFull {
   weight_kg?:          number | null
   is_sensitive?:       boolean
   item_category?:      string | null
+  origin_zone?:        string | null
+  destination_zone?:   string | null
   delivery_fee?:       number | null
   deliverer_earning?:  number | null
   // enriquecido
@@ -615,6 +618,24 @@ export default function DeliveryDetails() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Repetir entrega */}
+      {!isDeliverer && delivery.entrepreneur_id === user?.id && (isDone || isCancelled) && (
+        <button
+          onClick={() => {
+            const repeat: RepeatDraft = {
+              item_type: delivery.item_type, origin_address: delivery.origin_address, destination_address: delivery.destination_address,
+              origin_zone: delivery.origin_zone ?? null, destination_zone: delivery.destination_zone ?? null,
+              weight_kg: delivery.weight_kg ?? null, is_sensitive: !!delivery.is_sensitive, item_category: delivery.item_category ?? null,
+              estimated_value: delivery.estimated_value ?? null, notes: delivery.notes ?? null,
+            }
+            navigate('/entrepreneur/new-delivery', { state: { repeat } })
+          }}
+          className={`w-full mb-3 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 border ${isDarkMode ? 'border-emerald-500/30 text-emerald-400 bg-emerald-500/10' : 'border-emerald-200 text-emerald-700 bg-emerald-50'}`}
+        >
+          <RefreshCw size={14} /> Repetir esta entrega
+        </button>
       )}
 
       {/* Avaliação do entregador */}
