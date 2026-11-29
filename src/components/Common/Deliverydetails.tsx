@@ -14,6 +14,7 @@ import { buildSteps, trackingUrl, trackingShareText } from '../../lib/tracking'
 import ReportProblemModal from '../shared/ReportProblemModal'
 import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
 import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
+import WeightAdjustment from './WeightAdjustment'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -612,6 +613,20 @@ export default function DeliveryDetails() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Correcção de peso */}
+      {!isCancelled && (
+        <WeightAdjustment
+          deliveryId={delivery.id}
+          status={delivery.current_status}
+          weightKg={delivery.weight_kg}
+          isSensitive={!!delivery.is_sensitive}
+          isDeliverer={isDeliverer}
+          isOwner={!isDeliverer && delivery.entrepreneur_id === user?.id}
+          dark={isDarkMode}
+          onChanged={load}
+        />
       )}
 
       {/* Fotos do produto */}

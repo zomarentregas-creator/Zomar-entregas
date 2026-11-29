@@ -11,7 +11,7 @@ import { supabase } from '../../lib/supabase'
 import {
   LayoutDashboard, Users, Package, Settings, LogOut,
   Menu, X, Shield, ChevronRight, Sun, Moon, Bell,
-  CreditCard, Activity, Banknote, Megaphone,
+  CreditCard, Activity, Banknote, Megaphone, TrendingUp,
 } from 'lucide-react'
 
 interface AdminLayoutProps { children: React.ReactNode }
@@ -22,6 +22,7 @@ const navItems = [
   { path: '/admin/deliveries',    label: 'Entregas',      icon: Package         },
   { path: '/admin/subscriptions', label: 'Subscrições',   icon: CreditCard      },
   { path: '/admin/withdrawals',   label: 'Levantamentos', icon: Banknote        },
+  { path: '/admin/finance',       label: 'Financeiro',    icon: TrendingUp      },
   { path: '/admin/broadcast',     label: 'Notificações',  icon: Bell            },
   { path: '/admin/mural',         label: 'Mural/Feedback', icon: Megaphone      },
   { path: '/admin/activity-log',  label: 'Actividade',    icon: Activity        },
