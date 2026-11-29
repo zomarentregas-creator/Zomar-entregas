@@ -36,6 +36,7 @@ interface ActiveDelivery {
   current_status: string
   estimated_value: number
   deliverer_earning?: number | null
+  wait_fee?: number | null
   created_at: string
   entrepreneur_name?: string
   entrepreneur_phone?: string
@@ -53,7 +54,7 @@ const STEPS: Record<string, { label: string; hint: string; step: number }> = {
 const fmtMZN = (v: number) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(v)
 
-const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null; wait_fee?: number | string | null }) => delivererEarning(d)
 
 const formatTime = (h: number | null) => {
   if (!h) return '—'
@@ -91,7 +92,7 @@ export default function DelivererDashboard() {
 
       const [{ data: allDels }, { data: profileData }, { count: unreadCount }] = await Promise.all([
         supabase.from('deliveries')
-          .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, deliverer_earning, created_at, updated_at, completed_at')
+          .select('id, entrepreneur_id, item_type, origin_address, destination_address, current_status, estimated_value, deliverer_earning, wait_fee, created_at, updated_at, completed_at')
           .eq('deliverer_id', user.id)
           .order('created_at', { ascending: false }),
         supabase.from('profiles').select('trust_score, phone_verified').eq('user_id', user.id).single(),

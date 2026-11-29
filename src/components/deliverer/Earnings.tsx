@@ -40,7 +40,7 @@ interface PeriodStats {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null; wait_fee?: number | string | null }) => delivererEarning(d)
 
 const fmtMZN = (v: number) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(v)
@@ -106,13 +106,13 @@ export default function Earnings() {
 
       const [{ data: periodData }, { data: allData }, { data: tipData }] = await Promise.all([
         supabase.from('deliveries')
-          .select('id, item_type, origin_address, destination_address, estimated_value, deliverer_earning, completed_at, created_at')
+          .select('id, item_type, origin_address, destination_address, estimated_value, deliverer_earning, wait_fee, completed_at, created_at')
           .eq('deliverer_id', user.id)
           .eq('current_status', 'completed')
           .gte('completed_at', since)
           .order('completed_at', { ascending: false }),
         supabase.from('deliveries')
-          .select('estimated_value, deliverer_earning')
+          .select('estimated_value, deliverer_earning, wait_fee')
           .eq('deliverer_id', user.id)
           .eq('current_status', 'completed'),
         supabase.from('delivery_tips').select('amount, created_at').eq('deliverer_id', user.id),
