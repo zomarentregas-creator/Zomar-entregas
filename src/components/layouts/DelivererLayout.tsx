@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useDismiss } from '../../hooks/useDismiss';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -133,6 +134,9 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
     [...menuItems, ...accountItems].find(i => location.pathname === i.path)?.label ?? 'Dashboard';
 
   const { notifications, unreadCount, markAsRead } = useNotifications(user?.id);
+  useDismiss(notificationsOpen, () => setNotificationsOpen(false), 'notif');
+  useDismiss(userMenuOpen, () => setUserMenuOpen(false), 'user');
+  useEffect(() => { setNotificationsOpen(false); setUserMenuOpen(false); }, [location.pathname]);
   const dk = (d: string, l: string) => isDarkMode ? d : l;
 
   const NavLink = ({ item }: { item: typeof menuItems[0] }) => {
@@ -235,7 +239,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
               </span>
 
               {/* Bell */}
-              <div className="relative">
+              <div className="relative" data-dd="notif">
                 <button data-tip="Notificações" onClick={() => setNotificationsOpen(p => !p)}
                   aria-label="Notificações" className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border relative transition-colors ${dk('border-white/10 bg-white/5 hover:bg-white/10', 'border-gray-200 bg-gray-50 hover:bg-gray-100')}`}>
                   <Bell size={15} className={dk('text-gray-300', 'text-gray-600')}/>
@@ -286,7 +290,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
               </div>
 
               {/* User */}
-              <div className="relative">
+              <div className="relative" data-dd="user">
                 <button data-tip="Menu do utilizador" onClick={() => setUserMenuOpen(p => !p)}
                   className={`flex items-center gap-1.5 sm:gap-2 p-1.5 min-h-[44px] rounded-lg border transition-all ${
                     userMenuOpen ? 'border-emerald-500/50 bg-emerald-500/10'

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import { useDismiss } from '../../hooks/useDismiss'
 
 interface Proposal { id: string; name: string; args: Record<string, unknown>; summary: string }
 interface AgentLink { label: string; path: string }
@@ -151,9 +152,10 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
 
   const showWelcome = msgs.length === 0
   const closeAll = () => { setOpen(false); setView('menu') }
+  useDismiss(open && !mini, () => setOpen(false), 'support')
 
   return (
-    <div className={`fixed right-4 sm:right-6 z-50 flex flex-col items-end gap-3 ${raiseOnMobile ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-4 sm:bottom-6'}`}>
+    <div data-dd="support" className={`fixed right-4 sm:right-6 z-50 flex flex-col items-end gap-3 ${raiseOnMobile ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-4 sm:bottom-6'}`}>
 
       {open && !mini && (
         <div role="dialog" aria-label="Assistente ZOMAR"
