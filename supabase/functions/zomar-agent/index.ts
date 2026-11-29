@@ -102,9 +102,9 @@ async function resolveDeliveryId(ctx: Ctx, ref: unknown): Promise<string | null>
 // ─── Base de conhecimento (fonte: Centro de Ajuda e planos da app) ───────────
 
 const KB = {
-  planos: 'Planos (por mês): Básico 750 MZN (30 entregas, cobertura até 30 000 MZN); Profissional 2 200 MZN (100 entregas, cobertura até 100 000 MZN, suporte prioritário); Empresarial 3 800 MZN (entregas ilimitadas, cobertura até 500 000 MZN, suporte 24/7). Pode mudar de plano em "Plano" no menu.',
+  planos: 'Planos (por mês): Básico 750 MZN (5% de desconto na taxa de cada entrega); Profissional 2 200 MZN (10% de desconto, suporte prioritário); Empresarial 3 800 MZN (10% de desconto, suporte 24/7). A taxa de cada entrega é sempre paga do saldo pré-pago (pacotes de 750, 1 500 e 3 000 MZN). Pode mudar de plano em "Plano" no menu.',
   codigo: 'Cada entrega tem um código de confirmação de 6 caracteres. O empreendedor vê-o em "Entregas Activas" e entrega-o ao destinatário; o entregador só conclui a entrega ao introduzir esse código. Após 5 tentativas erradas a verificação bloqueia 15 minutos.',
-  ganhos: 'O entregador recebe 80% do valor estimado de cada entrega concluída. O levantamento tem taxa fixa de 10 MZN e mínimo de 50 MZN, via M-Pesa, e-Mola, mKesh ou transferência bancária (NIB de 21 dígitos). Os pedidos ficam pendentes até serem processados pela equipa.',
+  ganhos: 'O entregador recebe 80% da taxa de cada entrega concluída, mais 100% das gorjetas que os clientes derem. O levantamento tem taxa fixa de 10 MZN e mínimo de 50 MZN, via M-Pesa, e-Mola, mKesh ou transferência bancária (NIB de 21 dígitos). Os pedidos ficam pendentes até serem processados pela equipa.',
   suporte: 'Contactos: WhatsApp +258 84 258 9799 e e-mail zomarentregas@gmail.com. Também pode abrir um pedido em "Ajuda".',
   seguranca: 'A ZOMAR verifica entregadores e cobre o valor declarado até ao limite do plano. Nunca partilhe o código de confirmação antes de receber o item.',
 }
@@ -140,7 +140,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_subscription', roles: ['entrepreneur'],
-    description: 'Plano ativo do empreendedor e quantas entregas já usou este mês.',
+    description: 'Plano ativo do empreendedor e o desconto que dá na taxa das entregas.',
     parameters: { type: 'object', properties: {} },
   },
   {
@@ -244,16 +244,24 @@ async function countByStatus(ctx: Ctx) {
 async function earnings(ctx: Ctx) {
   const { data: bal } = await ctx.db.rpc('deliverer_available_balance')
   const { data: rows } = await ctx.db.from('deliveries')
-    .select('estimated_value, completed_at').eq('deliverer_id', ctx.userId)
+    .select('estimated_value, deliverer_earning, completed_at').eq('deliverer_id', ctx.userId)
     .eq('current_status', 'completed').limit(2000)
+  const { data: tipRows } = await ctx.db.from('delivery_tips')
+    .select('amount, created_at').eq('deliverer_id', ctx.userId).limit(2000)
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0)
-  let total = 0, month = 0
+  let total = 0, month = 0, tips = 0
   for (const r of rows ?? []) {
-    const fee = Math.round(Number(r.estimated_value || 0) * 0.8 * 100) / 100
+    // Ganho gravado na entrega (80% da taxa); entregas antigas sem valor usam 80% do valor do item.
+    const fee = r.deliverer_earning != null ? Number(r.deliverer_earning) : Math.round(Number(r.estimated_value || 0) * 0.8 * 100) / 100
     total += fee
     if (r.completed_at && new Date(r.completed_at) >= monthStart) month += fee
   }
-  return { available_balance: Number(bal ?? 0), earned_this_month: month, earned_total: total, completed_deliveries: rows?.length ?? 0 }
+  for (const t of tipRows ?? []) {
+    const a = Number(t.amount || 0)
+    tips += a; total += a
+    if (t.created_at && new Date(t.created_at) >= monthStart) month += a
+  }
+  return { available_balance: Number(bal ?? 0), earned_this_month: month, earned_total: total, tips_total: tips, completed_deliveries: rows?.length ?? 0 }
 }
 
 async function runRead(ctx: Ctx, name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -262,7 +270,7 @@ async function runRead(ctx: Ctx, name: string, args: Record<string, unknown>): P
       const byStatus = await countByStatus(ctx)
       if (ctx.role === 'entrepreneur') {
         const { data: sub } = await ctx.db.from('subscriptions')
-          .select('plan_name, max_deliveries, current_usage, status').in('status', ['active', 'trialing'])
+          .select('plan_name, status').in('status', ['active', 'trialing'])
           .order('created_at', { ascending: false }).limit(1).maybeSingle()
         return { deliveries_by_status: byStatus, subscription: sub ?? null }
       }
@@ -320,24 +328,24 @@ async function runRead(ctx: Ctx, name: string, args: Record<string, unknown>): P
 
     case 'get_subscription': {
       const { data: sub } = await ctx.db.from('subscriptions')
-        .select('plan_name, price, status, max_deliveries, current_usage, renewal_date, trial_ends_at, cancel_at_period_end')
+        .select('plan_id, plan_name, price, status, renewal_date, trial_ends_at, cancel_at_period_end')
         .in('status', ['active', 'trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle()
-      if (!sub) return { subscription: null, note: 'Sem plano ativo. Para criar entregas precisa de subscrever um plano.' }
-      const unlimited = Number(sub.max_deliveries) >= 999999
-      return { ...sub, remaining: unlimited ? 'ilimitadas' : Math.max(0, Number(sub.max_deliveries) - Number(sub.current_usage ?? 0)) }
+      if (!sub) return { subscription: null, note: 'Sem plano ativo. Pode criar entregas na mesma, pagando a taxa do saldo pré-pago; um plano dá desconto na taxa.' }
+      const { data: pl } = await ctx.db.from('plans').select('fee_discount_pct').eq('id', sub.plan_id).maybeSingle()
+      return { ...sub, fee_discount_pct: Number(pl?.fee_discount_pct ?? 0) }
     }
 
     case 'list_available_deliveries': {
       const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 15)
       const { data, error } = await ctx.db.from('deliveries')
-        .select('id, item_type, origin_address, destination_address, estimated_value, created_at')
+        .select('id, item_type, origin_address, destination_address, estimated_value, deliverer_earning, created_at')
         .is('deliverer_id', null).in('current_status', ['created', 'scheduled'])
         .order('created_at', { ascending: false }).limit(limit)
       if (error) return { error: 'Não foi possível listar as entregas disponíveis.' }
       return (data ?? []).map(d => ({
         ref: shortId(d.id), id: d.id, item: clean(d.item_type, 60),
         from: clean(d.origin_address, 80), to: clean(d.destination_address, 80),
-        value: Number(d.estimated_value), your_fee: Math.round(Number(d.estimated_value) * 0.8 * 100) / 100,
+        value: Number(d.estimated_value), your_fee: d.deliverer_earning != null ? Number(d.deliverer_earning) : Math.round(Number(d.estimated_value) * 0.8 * 100) / 100,
       }))
     }
 
@@ -580,7 +588,7 @@ async function rulesEngine(ctx: Ctx, text: string): Promise<{ reply: string; pro
   if (ctx.role === 'entrepreneur' && /(plano|assinatura|subscri|quota|limite|restam|quantas entregas)/.test(t)) {
     const s = await runRead(ctx, 'get_subscription', {}) as any
     if (!s.status) return { reply: `${s.note}\n\n${KB.planos}`, links: [{ label: 'Ver planos', path: '/entrepreneur/subscription' }] }
-    return { reply: `Plano ${s.plan_name} (${s.status === 'trialing' ? 'período de teste' : 'ativo'}). Já usou ${s.current_usage} de ${Number(s.max_deliveries) >= 999999 ? 'entregas ilimitadas' : s.max_deliveries}; restam ${s.remaining}.`, links: [{ label: 'Gerir plano', path: '/entrepreneur/subscription' }] }
+    return { reply: `Plano ${s.plan_name} (${s.status === 'trialing' ? 'período de teste' : 'ativo'}): ${s.fee_discount_pct}% de desconto na taxa de cada entrega. A taxa é paga do saldo pré-pago.`, links: [{ label: 'Gerir plano', path: '/entrepreneur/subscription' }] }
   }
   if (/(plano|precos?|quanto custa|mensalidade)/.test(t)) return { reply: KB.planos }
 
@@ -592,7 +600,7 @@ async function rulesEngine(ctx: Ctx, text: string): Promise<{ reply: string; pro
   }
   if (ctx.role === 'deliverer' && /(ganho|saldo|levant|receb|dinheiro)/.test(t)) {
     const e = await earnings(ctx)
-    return { reply: `Saldo disponível para levantar: ${mzn(e.available_balance)}\nGanhos este mês: ${mzn(e.earned_this_month)}\nTotal ganho: ${mzn(e.earned_total)} em ${e.completed_deliveries} entregas.\n\n${KB.ganhos}`, links: [{ label: 'Ver ganhos', path: '/deliverer/earnings' }] }
+    return { reply: `Saldo disponível para levantar: ${mzn(e.available_balance)}\nGanhos este mês: ${mzn(e.earned_this_month)}\nTotal ganho: ${mzn(e.earned_total)} em ${e.completed_deliveries} entregas${e.tips_total > 0 ? ` (inclui ${mzn(e.tips_total)} de gorjetas)` : ''}.\n\n${KB.ganhos}`, links: [{ label: 'Ver ganhos', path: '/deliverer/earnings' }] }
   }
   if ((ctx.role === 'entrepreneur' || ctx.role === 'deliverer') && /(entrega|pedido|encomenda)/.test(t)) {
     const activeOnly = /(ativ|curso|andamento|agora|pendente)/.test(t)

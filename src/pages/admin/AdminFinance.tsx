@@ -13,6 +13,7 @@ interface Summary {
   wd_pending: number; wd_paid: number
   client_credit_liability: number; deliverer_owed: number
   packs_pending_count: number; packs_pending_cash: number
+  tips_total?: number; tips_count?: number
 }
 
 const fmt = (v: number) => new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', maximumFractionDigits: 0 }).format(v || 0)
@@ -111,6 +112,7 @@ export default function AdminFinance() {
                 <h2 className={`text-sm font-bold mb-2 ${val}`}>Levantamentos dos entregadores</h2>
                 <Row k="Pagos no período" v={s.wd_paid} />
                 <Row k="Por pagar (pendentes e aprovados)" v={s.wd_pending} tone="neg" />
+                <Row k={`Gorjetas dadas aos entregadores (${s.tips_count ?? 0}, sem comissão)`} v={s.tips_total ?? 0} />
               </div>
               <div className={card}>
                 <h2 className={`text-sm font-bold mb-2 ${val}`}>Responsabilidades agora</h2>
