@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from
 import ReactDOM from 'react-dom'
 import AdminLayout from '../components/Admin/Adminlayout'
 import PendingRequests from '../components/Admin/PendingRequests'
+import PendingCreditPurchases from '../components/Admin/PendingCreditPurchases'
 import { useTheme } from '../contexts/ThemeContext'
 import { supabase } from '../lib/supabase'
 import {
@@ -445,6 +446,7 @@ export default function AdminSubscriptions() {
         </div>
 
         <PendingRequests isDark={isDark} notify={showToast} onChanged={() => { void load() }} />
+        <PendingCreditPurchases isDark={isDark} notify={showToast} />
 
         {/* ── KPI Cards ── */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
