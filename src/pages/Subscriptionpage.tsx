@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { PLANS, PLAN_MAP, formatMZN, stripeEnabled, type Plan } from '../config/plans'
 import { useStripe } from '../hooks/useStripe'
+import CreditPacks from '../components/entrepreneur/CreditPacks'
 import { PAYMENT_ACCOUNTS, WHATSAPP_DISPLAY, whatsappLink } from '../config/payments'
 import { stagger } from '../components/Common/MotionKit'
 import '../styles/zomar-nav.css'
@@ -205,6 +206,7 @@ export default function SubscriptionPage() {
 
       {/* PLANOS */}
       {step==='plans' && (<>
+        <CreditPacks isDark={isDark}/>
         {!loadSub && sub && (
           <div className={`${card} p-5`}>
             <div className="flex items-start justify-between gap-4 flex-wrap mb-4">

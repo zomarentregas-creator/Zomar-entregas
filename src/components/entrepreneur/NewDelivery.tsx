@@ -108,6 +108,7 @@ export default function NewDelivery() {
 
   const [checkingPlan, setCheckingPlan] = useState(true)
   const [subscription, setSubscription] = useState<ActiveSubscription | null>(null)
+  const [creditBalance, setCreditBalance] = useState(0)
   const [error,        setError]        = useState<string | null>(null)
 
   // Pós-criação
@@ -133,6 +134,8 @@ export default function NewDelivery() {
         .limit(1)
         .maybeSingle()
       setSubscription(data ?? null)
+      const { data: cr } = await supabase.from('delivery_credits').select('balance').eq('user_id', user.id).maybeSingle()
+      setCreditBalance(Number(cr?.balance || 0))
     } catch {
       setSubscription(null)
     } finally {
@@ -201,10 +204,15 @@ export default function NewDelivery() {
 
     const validationError = validate()
     if (validationError) { setError(validationError); return }
-    if (!subscription)   { setError('Nenhum plano activo encontrado.'); return }
-    if (deliveriesTotal > 0 && deliveriesTotal < 999999 && remainingDels <= 0) {
-      setError('Limite de entregas do plano atingido este mês.')
-      return
+    const planUsable = !!subscription && !(deliveriesTotal > 0 && deliveriesTotal < 999999 && remainingDels <= 0)
+    if (!planUsable) {
+      const fee = computeFee(pricing, parseFloat(weightKg), isSensitive)
+      if (creditBalance < fee) {
+        setError(subscription
+          ? `Limite de entregas do plano atingido e o saldo (${fmtMZN(creditBalance)}) não chega para a taxa (${fmtMZN(fee)}).`
+          : `Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
+        return
+      }
     }
 
     setLoading(true)
@@ -258,6 +266,7 @@ export default function NewDelivery() {
       }
 
       setCreatedId(delivery.id)
+      void loadSub()
       // Destino no mapa (para estimativa de chegada); não bloqueia nem falha a criação
       void geocodeAddress(destinationAddress).then(pt => {
         if (pt) void supabase.rpc('set_delivery_destination', { p_delivery_id: delivery.id, p_lat: pt.lat, p_lng: pt.lng })
@@ -316,7 +325,7 @@ export default function NewDelivery() {
   )
 
   // ── Sem plano ──────────────────────────────────────────────────────────────
-  if (!subscription) return (
+  if (!subscription && creditBalance <= 0) return (
     <div className="max-w-2xl mx-auto">
       <div className={`rounded-2xl border p-8 text-center ${dk('bg-[#121212] border-red-500/20', 'bg-white border-red-200 shadow-sm')}`}>
         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${dk('bg-red-500/10', 'bg-red-50')}`}>
@@ -326,13 +335,13 @@ export default function NewDelivery() {
           Plano Necessário
         </h2>
         <p className={`text-sm mb-6 ${dk('text-gray-400', 'text-gray-500')}`}>
-          Precisas de um plano activo para criar entregas protegidas.
+          Precisas de um plano activo ou de um pacote pré-pago para criar entregas.
         </p>
         <button
           onClick={() => navigate('/entrepreneur/subscription')}
           className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-xl transition-all"
         >
-          Ver Planos Disponíveis
+          Ver Planos e Pacotes
         </button>
       </div>
     </div>
@@ -446,10 +455,12 @@ export default function NewDelivery() {
             </div>
             <div>
               <h3 className={`font-bold text-lg ${dk('text-white', 'text-gray-900')}`}>
-                {subscription.plan_name}
+                {subscription ? subscription.plan_name : 'Saldo pré-pago'}
               </h3>
               <p className={`text-sm mt-0.5 ${dk('text-gray-400', 'text-gray-500')}`}>
-                {deliveriesTotal > 0 && deliveriesTotal < 999999 ? (
+                {!subscription ? (
+                  <span className={dk('text-emerald-400', 'text-emerald-600')}>{fmtMZN(creditBalance)} disponíveis para taxas</span>
+                ) : deliveriesTotal > 0 && deliveriesTotal < 999999 ? (
                   <>
                     <span className={`font-bold ${dk('text-emerald-400', 'text-emerald-600')}`}>
                       {remainingDels}
