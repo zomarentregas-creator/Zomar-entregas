@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { X, AlertTriangle, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { captchaOptions } from '../../lib/captcha'
 import { deleteAccount } from '../../lib/deleteAccount'
 
 interface Props {
@@ -25,7 +26,7 @@ export default function DeleteAccountModal({ userEmail, requirePassword = true, 
     setError(''); setLoading(true)
     try {
       if (requirePassword) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email: userEmail, password })
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: userEmail, password, options: await captchaOptions() })
         if (signInError) { setError('Palavra-passe incorrecta.'); return }
       }
       await deleteAccount()

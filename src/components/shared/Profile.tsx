@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { captchaOptions } from '../../lib/captcha'
 import { useAuth } from '../../contexts/AuthContext'
 import DeleteAccountModal from './DeleteAccountModal'
 import TwoFactorPanel from './TwoFactorPanel'
@@ -565,7 +566,7 @@ export default function Profile() {
     if (next !== confirm) { setError('Senhas não coincidem.'); return }
     setSaving(true); setError(null)
     try {
-      const { error: sErr } = await supabase.auth.signInWithPassword({ email: user?.email || '', password: current })
+      const { error: sErr } = await supabase.auth.signInWithPassword({ email: user?.email || '', password: current, options: await captchaOptions() })
       if (sErr) throw new Error('Senha actual incorrecta.')
       const { error: uErr } = await supabase.auth.updateUser({ password: next })
       if (uErr) throw uErr
