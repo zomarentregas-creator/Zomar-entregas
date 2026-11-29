@@ -46,9 +46,10 @@ export async function fetchPricing(): Promise<DeliveryPricing> {
 }
 
 /** Ganho do entregador: valor guardado (entregas novas) ou 80% do valor declarado (antigas). */
-export function delivererEarning(d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }): number {
-  if (d.deliverer_earning != null) return Number(d.deliverer_earning)
-  return Math.round(Number(d.estimated_value || 0) * 0.8 * 100) / 100
+export function delivererEarning(d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null; wait_fee?: number | string | null }): number {
+  const wait = Number(d.wait_fee || 0)
+  if (d.deliverer_earning != null) return Number(d.deliverer_earning) + wait
+  return Math.round(Number(d.estimated_value || 0) * 0.8 * 100) / 100 + wait
 }
 
 /** Envia a foto do produto e regista-a. Devolve null se correu bem, ou a mensagem de erro. */

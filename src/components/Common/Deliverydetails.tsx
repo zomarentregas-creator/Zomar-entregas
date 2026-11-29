@@ -12,6 +12,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import TrackingTimeline from '../shared/TrackingTimeline'
 import { buildSteps, trackingUrl, trackingShareText } from '../../lib/tracking'
 import ReportProblemModal from '../shared/ReportProblemModal'
+import ArrivalWait from './ArrivalWait'
 import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
 import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 import WeightAdjustment from './WeightAdjustment'
@@ -45,6 +46,8 @@ interface DeliveryFull {
   destination_zone?:   string | null
   delivery_fee?:       number | null
   deliverer_earning?:  number | null
+  arrived_at?:         string | null
+  wait_fee?:           number | null
   // enriquecido
   entrepreneur_name?:  string
   entrepreneur_phone?: string
@@ -67,7 +70,7 @@ const fmtMZN = (v: number) =>
 const fmtDateTime = (s: string | null) =>
   s ? new Date(s).toLocaleString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 
-const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null }) => delivererEarning(d)
+const calcFee = (d: { deliverer_earning?: number | string | null; estimated_value?: number | string | null; wait_fee?: number | string | null }) => delivererEarning(d)
 
 const STATUS_CFG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   accepted:    { label: 'Disponível',   color: 'text-yellow-400',  bg: 'bg-yellow-500/15 border-yellow-500/25',  icon: <Clock size={15}/>        },
@@ -590,6 +593,11 @@ export default function DeliveryDetails() {
           </div>
         </div>
       )}
+
+      <ArrivalWait
+        deliveryId={delivery.id} status={delivery.current_status} arrivedAt={delivery.arrived_at}
+        waitFee={delivery.wait_fee} isDeliverer={isDeliverer} onChange={load}
+      />
 
       {/* Acções do entregador */}
       {isDeliverer && !isDone && !isCancelled && (
