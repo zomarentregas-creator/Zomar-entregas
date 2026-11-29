@@ -10,6 +10,7 @@ import {
   RefreshCw, Calendar, Clock, ToggleLeft, ToggleRight,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { geocodeAddress } from '../../lib/geo'
 import { useAuth } from '../../contexts/AuthContext'
 
 // ─── Cobertura por plano (alinhada com plans.ts) ──────────────────────────────
@@ -217,6 +218,10 @@ export default function NewDelivery() {
       // Os entregadores são avisados no servidor (trigger notify_new_delivery)
 
       setCreatedId(delivery.id)
+      // Destino no mapa (para estimativa de chegada); não bloqueia nem falha a criação
+      void geocodeAddress(destinationAddress).then(pt => {
+        if (pt) void supabase.rpc('set_delivery_destination', { p_delivery_id: delivery.id, p_lat: pt.lat, p_lng: pt.lng })
+      })
       try {
         const { data: codeRes } = await supabase.rpc('get_delivery_code', { p_delivery_id: delivery.id })
         setDeliveryCode(codeRes?.success ? (codeRes.code ?? null) : null)

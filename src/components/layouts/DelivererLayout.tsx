@@ -14,6 +14,7 @@ import SupportButton from '../shared/SupportButton';
 import '../../styles/zomar-a11y.css'
 import PreferencesSync from '../shared/PreferencesSync'
 import OnboardingGuide, { openGuide } from '../shared/OnboardingGuide';
+import { useShareLocation } from '../../hooks/useShareLocation';
 import '../../styles/zomar-motion.css';
 import '../../styles/zomar-nav.css'
 import '../../styles/zomar-theme.css'
@@ -25,6 +26,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
   const { user, signOut } = useAuth();
   const navigate  = useNavigate();
   const location  = useLocation();
+  const share = useShareLocation(user?.id, true);
   const [sidebarOpen,       setSidebarOpen]       = useState(false);
   const [userMenuOpen,      setUserMenuOpen]       = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -373,6 +375,23 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
           })}
         </div>
       </nav>
+
+      {share.count > 0 && share.state !== 'idle' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-3 bottom-24 md:bottom-4 z-40 max-w-[calc(100vw-6rem)] rounded-full px-3 py-1.5 text-xs font-semibold shadow-lg border flex items-center gap-2 ${
+            share.state === 'sharing'
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 backdrop-blur'
+              : 'bg-amber-500/15 text-amber-400 border-amber-500/30 backdrop-blur'
+          }`}
+        >
+          <span className={`inline-block w-2 h-2 rounded-full ${share.state === 'sharing' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} aria-hidden />
+          {share.state === 'sharing' && 'A partilhar a sua localização com o cliente'}
+          {share.state === 'denied' && 'Localização bloqueada: active-a no navegador para o cliente ver o trajeto'}
+          {share.state === 'unsupported' && 'Este dispositivo não permite partilhar a localização'}
+        </div>
+      )}
 
       <OnboardingGuide role="deliverer" isDarkMode={isDarkMode}/>
       <SupportButton isDarkMode={isDarkMode} raiseOnMobile quickQuestions={['Como aceitar uma entrega?','Como receber os meus ganhos?','Problemas com uma entrega']}/>
