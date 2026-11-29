@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { geocodeAddress } from '../../lib/geo'
+import { fetchZones, fetchZoneFee, type Zone } from '../../lib/zones'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   DEFAULT_PRICING, ITEM_CATEGORIES, computeFee, fetchPricing, uploadItemPhoto, type DeliveryPricing,
@@ -92,6 +93,21 @@ export default function NewDelivery() {
   }, [user?.id])
 
   useEffect(() => { fetchPricing().then(setPricing).catch(() => {}) }, [])
+
+  // Zonas e extra de distância (calculado no servidor)
+  const [zones, setZones] = useState<Zone[]>([])
+  const [originZone, setOriginZone] = useState('')
+  const [destZone, setDestZone] = useState('')
+  const [zoneFee, setZoneFee] = useState<number | null>(null)
+  const [zoneErr, setZoneErr] = useState<string | null>(null)
+  useEffect(() => { fetchZones().then(setZones).catch(() => {}) }, [])
+  useEffect(() => {
+    setZoneFee(null); setZoneErr(null)
+    if (!originZone || !destZone) return
+    let live = true
+    fetchZoneFee(originZone, destZone).then(r => { if (live) { setZoneFee(r.fee); setZoneErr(r.error) } })
+    return () => { live = false }
+  }, [originZone, destZone])
 
   // Pré-visualizações das fotos (libertadas quando mudam)
   useEffect(() => {
@@ -185,6 +201,9 @@ export default function NewDelivery() {
 
   const validate = (): string | null => {
     if (!itemType.trim())           return 'Tipo de item é obrigatório.'
+    if (!originZone || !destZone)   return 'Escolhe a zona de recolha e a zona de entrega.'
+    if (zoneErr)                    return zoneErr
+    if (zoneFee == null)            return 'A calcular a taxa de distância… tenta de novo.'
     if (!originAddress.trim())      return 'Endereço de origem é obrigatório.'
     if (!destinationAddress.trim()) return 'Endereço de destino é obrigatório.'
     const w = parseFloat(weightKg)
@@ -204,7 +223,7 @@ export default function NewDelivery() {
 
     const validationError = validate()
     if (validationError) { setError(validationError); return }
-    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive))
+    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive) + (zoneFee ?? 0))
     if (creditBalance < fee) {
       setError(`Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
       return
@@ -226,6 +245,8 @@ export default function NewDelivery() {
         weight_kg:           parseFloat(weightKg),
         is_sensitive:        isSensitive,
         item_category:       itemCategory || null,
+        origin_zone:         originZone,
+        destination_zone:    destZone,
       }
 
       // FIX: colunas de agendamento adicionadas ao schema
@@ -512,6 +533,7 @@ export default function NewDelivery() {
               setter:      setOriginAddress,
               color:       'text-emerald-400',
               placeholder: 'Rua, número, bairro…',
+              zone: originZone, setZone: setOriginZone, zoneLabel: 'Zona de recolha',
             },
             {
               label:       'Endereço de Destino',
@@ -519,8 +541,9 @@ export default function NewDelivery() {
               setter:      setDestinationAddress,
               color:       'text-orange-400',
               placeholder: 'Rua, número, bairro…',
+              zone: destZone, setZone: setDestZone, zoneLabel: 'Zona de entrega',
             },
-          ].map(({ label, value, setter, color, placeholder }) => (
+          ].map(({ label, value, setter, color, placeholder, zone, setZone, zoneLabel }) => (
             <div key={label}>
               <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
                 {label} <span className="text-red-400">*</span>
@@ -535,9 +558,19 @@ export default function NewDelivery() {
                   className={`w-full pl-11 pr-4 py-3 rounded-xl border outline-none transition-all text-sm ${dk('bg-white/5 border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/50 focus:shadow-[0_0_0_4px_rgba(16,185,129,0.12)]', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-500 focus:bg-white shadow-sm')}`}
                 />
               </div>
+              <select
+                value={zone}
+                onChange={e => setZone(e.target.value)}
+                aria-label={zoneLabel}
+                className={`mt-2 w-full px-3 py-2.5 rounded-xl border outline-none text-sm ${dk('bg-white/5 border-white/10 text-white', 'bg-gray-50 border-gray-200 text-gray-900')}`}
+              >
+                <option value="">{zoneLabel}…</option>
+                {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+              </select>
             </div>
           ))}
         </div>
+        {zoneErr && <p className="text-xs text-red-400 -mt-2">{zoneErr}</p>}
 
         {/* Categoria, peso e sensibilidade → taxa */}
         <div className={`rounded-2xl border p-5 space-y-4 ${dk('border-white/8 bg-white/[0.02]', 'border-gray-200 bg-gray-50/60')}`}>
@@ -595,11 +628,11 @@ export default function NewDelivery() {
                 <div>
                   <p className={`text-xs uppercase tracking-wider ${dk('text-gray-400', 'text-gray-500')}`}>Taxa de entrega</p>
                   <p className={`text-[11px] mt-0.5 ${dk('text-gray-500', 'text-gray-400')}`}>
-                    {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra. Não inclui a distância.{discountPct > 0 && ok ? ` Desconto do plano: ${discountPct}%.` : ''}
+                    {fmtMZN(pricing.base_fee)} até {pricing.base_kg} kg · +{fmtMZN(pricing.extra_per_kg)} por kg extra{zoneFee != null ? ` · distância entre zonas ${fmtMZN(zoneFee)}` : ' · escolhe as zonas para ver a distância'}.{discountPct > 0 && ok ? ` Desconto do plano: ${discountPct}%.` : ''}
                   </p>
                 </div>
                 <p className={`text-2xl font-black ${dk('text-emerald-400', 'text-emerald-700')}`}>
-                  {ok ? fmtMZN(payable(computeFee(pricing, w, isSensitive))) : '—'}
+                  {ok && zoneFee != null ? fmtMZN(payable(computeFee(pricing, w, isSensitive) + zoneFee)) : '—'}
                 </p>
               </div>
             )

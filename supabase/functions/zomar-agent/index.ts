@@ -174,9 +174,13 @@ const TOOLS: ToolDef[] = [
         origin_address: { type: 'string' },
         destination_address: { type: 'string' },
         estimated_value: { type: 'number', description: 'Valor do item em MZN' },
+        weight_kg: { type: 'number', description: 'Peso aproximado em kg (máx. 20); define a taxa' },
+        is_sensitive: { type: 'boolean', description: 'Frágil/sensível' },
+        origin_zone: { type: 'string', enum: ['maputo_cidade','maputo_periferia','katembe','matola_norte','matola_centro','matola_rio','boane'], description: 'Zona da morada de recolha' },
+        destination_zone: { type: 'string', enum: ['maputo_cidade','maputo_periferia','katembe','matola_norte','matola_centro','matola_rio','boane'], description: 'Zona da morada de entrega' },
         notes: { type: 'string' },
       },
-      required: ['item_type', 'origin_address', 'destination_address', 'estimated_value'],
+      required: ['item_type', 'origin_address', 'destination_address', 'estimated_value', 'weight_kg', 'origin_zone', 'destination_zone'],
     },
   },
   {
@@ -375,6 +379,12 @@ async function buildProposal(ctx: Ctx, name: string, raw: Record<string, unknown
     const to = clean(raw.destination_address, 200)
     const value = Number(raw.estimated_value)
     const notes = clean(raw.notes, 300)
+    const weight = Number(raw.weight_kg)
+    const sensitive = raw.is_sensitive === true
+    const ZONES = ['maputo_cidade','maputo_periferia','katembe','matola_norte','matola_centro','matola_rio','boane']
+    const oz = String(raw.origin_zone ?? ''); const dz = String(raw.destination_zone ?? '')
+    if (!Number.isFinite(weight) || weight <= 0 || weight > 20) throw new Error('Indique o peso aproximado do produto em kg (máximo 20).')
+    if (!ZONES.includes(oz) || !ZONES.includes(dz)) throw new Error('Indique as zonas de recolha e de entrega (Maputo cidade, Maputo periferia, KaTembe, Matola norte, Matola centro, Matola rio ou Boane).')
     if (item.length < 2) throw new Error('Diga o que vai ser entregue.')
     if (from.length < 5) throw new Error('A morada de origem está demasiado curta.')
     if (to.length < 5) throw new Error('A morada de destino está demasiado curta.')
@@ -382,7 +392,7 @@ async function buildProposal(ctx: Ctx, name: string, raw: Record<string, unknown
     const { data: ps } = await ctx.db.from('platform_settings').select('max_delivery_value').limit(1).maybeSingle()
     const max = Number(ps?.max_delivery_value) || 1_000_000
     if (value > max) throw new Error(`O valor máximo por entrega é ${mzn(max)}.`)
-    const args = { item_type: item, origin_address: from, destination_address: to, estimated_value: value, weight_kg: weight, is_sensitive: sensitive, notes }
+    const args = { item_type: item, origin_address: from, destination_address: to, estimated_value: value, weight_kg: weight, is_sensitive: sensitive, origin_zone: oz, destination_zone: dz, notes }
     return { id, name, args, summary: `Criar entrega de "${item}"\nDe: ${from}\nPara: ${to}\nPeso: ${weight} kg${sensitive ? ' (frágil)' : ''}\nValor declarado: ${mzn(value)}${notes ? `\nNotas: ${notes}` : ''}` }
   }
 
@@ -445,6 +455,7 @@ async function executeAction(ctx: Ctx, name: string, a: Record<string, unknown>)
         destination_address: args.destination_address, estimated_value: args.estimated_value,
         notes: args.notes || null, current_status: 'created',
         weight_kg: args.weight_kg, is_sensitive: !!args.is_sensitive,
+        origin_zone: args.origin_zone, destination_zone: args.destination_zone,
       }).select('id').single()
       if (error) throw new Error(/limite|assinatura|[Ss]aldo|peso/.test(error.message) ? error.message : 'Não foi possível criar a entrega. Verifique o seu saldo.')
       await ctx.db.from('delivery_checkpoints').insert({ delivery_id: data.id, status: 'created', description: 'Entrega criada pelo assistente', created_at: now })
@@ -517,21 +528,9 @@ async function rulesEngine(ctx: Ctx, text: string): Promise<{ reply: string; pro
 
   // ── Criar entrega: "criar entrega de [item] de [origem] para [destino] valor [N]"
   if (ctx.role === 'entrepreneur' && /(criar|nova|enviar|registar)\b.*\bentrega/.test(t)) {
-    // Forma sem ambiguidade: "criar entrega: <item>, de <origem> para <destino>, valor <MZN>"
-    // Sem vírgulas, o item é tudo até ao último " de " antes de " para ".
-    const wm = text.match(/[,;]?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i)
-    const t2 = wm ? text.replace(wm[0], '') : text
-    const m = t2.match(/entrega:?\s*(?:de\s+)?(.+?),\s*de\s+(.+?)\s+para\s+(.+?),?\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
-      ?? t2.match(/entrega\s+(?:de\s+)?(.+)\s+de\s+(.+?)\s+para\s+(.+?)\s+(?:valor|por|custa|vale)\s+([\d\s.,]+)/i)
-    if (m) {
-      const value = Number(m[4].trim().replace(/\s/g, '').replace(/[.,]+$/, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'))
-      try {
-        const proposal = await buildProposal(ctx, 'create_delivery', { item_type: m[1], origin_address: m[2], destination_address: m[3], estimated_value: value, weight_kg: wm ? Number(wm[1].replace(',', '.')) : undefined })
-        return { reply: 'Preparei esta entrega. Confirme para a criar:', proposal }
-      } catch (e) { return { reply: (e as Error).message } }
-    }
+    // Sem LLM não dá para extrair peso e zonas com fiabilidade: encaminha para o formulário (mostra a taxa antes de confirmar).
     return {
-      reply: 'Para criar uma entrega diga-me, numa só frase:\n"Criar entrega: [item], de [origem] para [destino], valor [MZN], [peso] kg"\n\nExemplo: criar entrega: 2 caixas de roupa, de Matola Fomento para Polana, valor 3500, 3 kg.\nTambém pode usar o formulário completo.',
+      reply: 'Para criar uma entrega preciso do peso e das zonas de recolha e de entrega. Use o formulário, que mostra a taxa antes de confirmar.',
       links: [{ label: 'Abrir formulário', path: '/entrepreneur/new-delivery' }],
     }
   }
