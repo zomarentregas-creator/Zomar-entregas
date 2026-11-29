@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchZones, zoneName, type Zone } from '../../lib/zones'
+import { useDelivererTier, needsVerification } from '../../lib/delivererTier'
 import { useAuth } from '../../contexts/AuthContext'
 import { stagger } from '../Common/MotionKit'
 import '../../styles/zomar-nav.css'
@@ -77,6 +78,7 @@ export default function AvailableDeliveries() {
   const [feedback,     setFeedback]     = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
   const [filterValue,  setFilterValue]  = useState('all') // 'all' | 'low' | 'mid' | 'high'
   const [sortBy,       setSortBy]       = useState('newest') // 'newest' | 'value_desc' | 'value_asc'
+  const { tier } = useDelivererTier()
   const [zones,        setZones]        = useState<Zone[]>([])
   const [zoneFilter,   setZoneFilter]   = useState(() => { try { return localStorage.getItem('deliverer_zone_filter') || 'all' } catch { return 'all' } })
   useEffect(() => { fetchZones().then(setZones).catch(() => {}) }, [])
@@ -407,6 +409,14 @@ export default function AvailableDeliveries() {
                 </div>
 
                 {/* Botão aceitar */}
+                {needsVerification(tier, d.estimated_value) ? (
+                  <button
+                    onClick={() => navigate('/deliverer/dashboard')}
+                    className={`mt-3 w-full py-2.5 rounded-xl text-sm font-bold border ${dk('border-orange-500/30 text-orange-300 bg-orange-500/10', 'border-orange-200 text-orange-700 bg-orange-50')}`}
+                  >
+                    Verifica a tua identidade para aceitar (acima de {fmtMZN(tier!.max_value!)})
+                  </button>
+                ) : (
                 <button
                   onClick={() => setConfirmModal(d)}
                   disabled={isAccepting}
@@ -419,6 +429,7 @@ export default function AvailableDeliveries() {
                     : <><Truck size={14}/> Aceitar Entrega — {fmtMZN(fee)}</>
                   }
                 </button>
+                )}
               </div>
             )
           })}

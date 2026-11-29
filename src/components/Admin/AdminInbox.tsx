@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 
 interface N { id: string; title: string; message: string; type: string; read: boolean; created_at: string }
 
-const target = (t: string) => (t === 'payment' ? '/admin/subscriptions' : t.startsWith('withdrawal') ? '/admin/withdrawals' : '/admin/deliveries')
+const target = (t: string, title = '') => (title.startsWith('Documento') ? '/admin/verifications' : t === 'payment' ? '/admin/subscriptions' : t.startsWith('withdrawal') ? '/admin/withdrawals' : '/admin/deliveries')
 
 export default function AdminInbox({ isDark }: { isDark: boolean }) {
   const { user } = useAuth()
@@ -45,7 +45,7 @@ export default function AdminInbox({ isDark }: { isDark: boolean }) {
   const go = async (n: N) => {
     setOpen(false)
     if (!n.read) { await supabase.from('notifications').update({ read: true }).eq('id', n.id); void load() }
-    navigate(target(n.type))
+    navigate(target(n.type, n.title))
   }
   const markAll = async () => {
     if (!uid || !unread) return
