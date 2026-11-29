@@ -66,6 +66,7 @@ export default function Earnings() {
   const [entries,  setEntries]  = useState<EarningEntry[]>([])
   const [stats,    setStats]    = useState<PeriodStats | null>(null)
   const [allTime,  setAllTime]  = useState(0)
+  const [tipsPeriod, setTipsPeriod] = useState(0)
   const [loading,  setLoading]  = useState(true)
   const [page,     setPage]     = useState(0)
   const [balance,  setBalance]  = useState<number | null>(null)
@@ -103,7 +104,7 @@ export default function Earnings() {
     try {
       const since = getPeriodStart(period)
 
-      const [{ data: periodData }, { data: allData }] = await Promise.all([
+      const [{ data: periodData }, { data: allData }, { data: tipData }] = await Promise.all([
         supabase.from('deliveries')
           .select('id, item_type, origin_address, destination_address, estimated_value, deliverer_earning, completed_at, created_at')
           .eq('deliverer_id', user.id)
@@ -114,20 +115,24 @@ export default function Earnings() {
           .select('estimated_value, deliverer_earning')
           .eq('deliverer_id', user.id)
           .eq('current_status', 'completed'),
+        supabase.from('delivery_tips').select('amount, created_at').eq('deliverer_id', user.id),
       ])
 
       const list = periodData || []
       const fees = list.map(d => calcFee(d))
-      const total = fees.reduce((a, b) => a + b, 0)
+      const tipsAll = (tipData || []).reduce((s, t) => s + Number(t.amount || 0), 0)
+      const tipsIn = (tipData || []).filter(t => t.created_at >= since).reduce((s, t) => s + Number(t.amount || 0), 0)
+      const total = fees.reduce((a, b) => a + b, 0) + tipsIn
+      setTipsPeriod(tipsIn)
 
       setEntries(list)
       setStats({
         total,
         count: list.length,
-        avg:   list.length > 0 ? total / list.length : 0,
+        avg:   list.length > 0 ? (total - tipsIn) / list.length : 0,
         best:  fees.length > 0 ? Math.max(...fees) : 0,
       })
-      setAllTime((allData || []).reduce((s, d) => s + calcFee(d), 0))
+      setAllTime((allData || []).reduce((s, d) => s + calcFee(d), 0) + tipsAll)
     } catch (e) { console.error(e) }
     finally { setLoading(false) }
     loadWallet()
@@ -253,6 +258,10 @@ export default function Earnings() {
           </button>
         ))}
       </div>
+
+      {tipsPeriod > 0 && (
+        <p className={`text-xs -mb-1 ${dk('text-gray-400', 'text-gray-500')}`}>Os ganhos incluem {fmtMZN(tipsPeriod)} de gorjetas neste período.</p>
+      )}
 
       {/* KPI Cards */}
       {stats && (

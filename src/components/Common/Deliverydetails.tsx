@@ -16,6 +16,7 @@ import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryPro
 import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 import WeightAdjustment from './WeightAdjustment'
 import RateDelivery from './RateDelivery'
+import TipDelivery from './TipDelivery'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -619,6 +620,14 @@ export default function DeliveryDetails() {
       {/* Avaliação do entregador */}
       {isDone && delivery.deliverer_id && (
         <RateDelivery
+          deliveryId={delivery.id}
+          isOwner={!isDeliverer && delivery.entrepreneur_id === user?.id}
+          isDeliverer={isDeliverer}
+          dark={isDarkMode}
+        />
+      )}
+      {isDone && delivery.deliverer_id && (
+        <TipDelivery
           deliveryId={delivery.id}
           isOwner={!isDeliverer && delivery.entrepreneur_id === user?.id}
           isDeliverer={isDeliverer}
