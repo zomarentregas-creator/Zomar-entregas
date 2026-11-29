@@ -1,12 +1,14 @@
 // Página pública de rastreio: /rastreio/:code — não exige login.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AlertTriangle, MapPin, Package, RefreshCw, Truck, XCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { buildSteps, timeAgo, type TrackResult } from '../lib/tracking'
 import TrackingTimeline from '../components/shared/TrackingTimeline'
 
-const POLL_MS = 30_000
+const POLL_MS = 15_000
+
+const LiveMap = lazy(() => import('../components/shared/LiveMap'))
 
 export default function TrackingPage() {
   const { code = '' } = useParams()
@@ -30,7 +32,7 @@ export default function TrackingPage() {
   useEffect(() => {
     void load()
     // só actualiza automaticamente quando a entrega existe (evita falhas repetidas)
-    const id = window.setInterval(() => { if (document.visibilityState === 'visible' && dataRef.current?.found) void load() }, POLL_MS)
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible' && dataRef.current?.found && dataRef.current.status !== 'completed' && dataRef.current.status !== 'cancelled') void load() }, POLL_MS)
     return () => window.clearInterval(id)
   }, [load])
 
@@ -94,6 +96,25 @@ export default function TrackingPage() {
                 </div>
               </div>
             </section>
+
+            {data.status === 'in_progress' && data.location && (
+              <section className={cardCls} aria-label="Localização ao vivo">
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="font-semibold text-sm">A caminho de si</p>
+                  <p className={`text-xs ${muted}`}>posição {timeAgo(data.location.updated_at)}</p>
+                </div>
+                {data.location.eta_minutes != null && (
+                  <p className="text-sm mb-3" aria-live="polite">
+                    Chegada estimada em cerca de <strong>{data.location.eta_minutes} min</strong>
+                    {data.location.distance_km != null && <> · a {data.location.distance_km} km</>}
+                    <span className={`block text-xs mt-1 ${muted}`}>Estimativa aproximada; depende do trânsito.</span>
+                  </p>
+                )}
+                <Suspense fallback={<div className={`h-64 rounded-xl animate-pulse ${dark ? 'bg-white/5' : 'bg-gray-200'}`} />}>
+                  <LiveMap lat={data.location.lat} lng={data.location.lng} label="Entregador" />
+                </Suspense>
+              </section>
+            )}
 
             <section className={cardCls} aria-label="Progresso">
               <TrackingTimeline steps={steps} dark={dark} />

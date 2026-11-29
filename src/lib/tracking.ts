@@ -14,6 +14,7 @@ export interface TrackResult {
   scheduled_at?: string | null
   deliverer_first_name?: string | null
   checkpoints?: TrackCheckpoint[]
+  location?: { lat: number; lng: number; updated_at: string; distance_km?: number; eta_minutes?: number } | null
 }
 
 export interface TrackStep { key: string; label: string; hint: string; at: string | null; done: boolean; current: boolean }
