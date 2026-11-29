@@ -52,10 +52,24 @@ Deno.serve(async (req) => {
 
   webpush.setVapidDetails(SITE, VAPID_PUBLIC, vapidPrivate)
 
+  // Destino ao tocar: entrega disponível → lista; entrega própria → detalhes; senão → notificações
+  const { data: prof } = await admin.from('profiles').select('role').eq('user_id', n.user_id).maybeSingle()
+  const role = prof?.role === 'deliverer' ? 'deliverer' : prof?.role === 'entrepreneur' ? 'entrepreneur' : null
+  let url = '/'
+  if (role) {
+    url = `/${role}/notifications`
+    if (n.delivery_id) {
+      const { data: d } = await admin.from('deliveries').select('deliverer_id').eq('id', n.delivery_id).maybeSingle()
+      url = role === 'deliverer' && d && !d.deliverer_id
+        ? '/deliverer/available-deliveries'
+        : `/${role}/delivery/${n.delivery_id}`
+    }
+  }
+
   const payload = JSON.stringify({
     title: String(n.title ?? 'ZOMAR').slice(0, 80),
     body: String(n.message ?? '').slice(0, 160),
-    url: '/',
+    url,
     tag: n.delivery_id ? `delivery-${n.delivery_id}` : `notif-${n.id}`,
   })
 
