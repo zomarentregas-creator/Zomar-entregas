@@ -1,4 +1,4 @@
-// O entregador partilha a posição enquanto tem entregas "em curso".
+// O entregador partilha a posição desde que aceita a entrega (ida à recolha) até concluir.
 // Só partilha com a app aberta (limitação dos navegadores); mantém o ecrã
 // ligado com Wake Lock quando disponível. Nada é guardado depois de concluir.
 import { useEffect, useRef, useState } from 'react'
@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 
 export type ShareState = 'idle' | 'sharing' | 'denied' | 'unsupported'
 
-const SEND_EVERY_MS = 10_000
+const SEND_EVERY_MS = 6_000
 
 export function useShareLocation(userId: string | undefined, enabled: boolean) {
   const [state, setState] = useState<ShareState>('idle')
@@ -20,7 +20,7 @@ export function useShareLocation(userId: string | undefined, enabled: boolean) {
     let cancelled = false
     const load = async () => {
       const { data } = await supabase.from('deliveries').select('id')
-        .eq('deliverer_id', userId).eq('current_status', 'in_progress')
+        .eq('deliverer_id', userId).in('current_status', ['accepted', 'in_progress'])
       if (!cancelled) setIds((data ?? []).map(r => r.id as string))
     }
     void load()
@@ -65,7 +65,7 @@ export function useShareLocation(userId: string | undefined, enabled: boolean) {
         }
       },
       err => { if (err.code === err.PERMISSION_DENIED) setState('denied') },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
     )
     return () => {
       navigator.geolocation.clearWatch(watch)

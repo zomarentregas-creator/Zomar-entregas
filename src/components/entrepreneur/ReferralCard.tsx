@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Gift, Copy, Check, Share2 } from 'lucide-react'
 import { claimStoredReferral, fetchMyReferral, referralLink, type MyReferral } from '../../lib/referrals'
 
