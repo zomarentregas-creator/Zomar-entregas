@@ -9,10 +9,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Accessibility, Bell, BookOpen, CheckCircle, Moon, Monitor, Package, RotateCcw, Shield, Sun, AlertCircle, User,
+  Accessibility, Bell, Download, BookOpen, CheckCircle, Moon, Monitor, Package, RotateCcw, Shield, Sun, AlertCircle, User,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import InstallAppButton from './InstallAppButton'
 import { supabase } from '../../lib/supabase'
 import {
   A11Y_DEFAULTS, loadLocalA11y, loadLocalCompact, loadThemeMode, pushRemoteSettings, fetchRemoteSettings,
@@ -131,6 +132,10 @@ export default function Settings() {
           </div>
         )}
       </div>
+
+      <Card icon={Download} title="Instalar a app" sub="Ícone no ecrã inicial, abre mais depressa" dark={isDark}>
+        <InstallAppButton dark={isDark} />
+      </Card>
 
       <Card icon={Moon} title="Aparência" sub="Tema e densidade do ecrã" dark={isDark}>
         <Radio label="Tema" dark={isDark} value={mode} onChange={v => changeMode(v as ThemeMode)}
