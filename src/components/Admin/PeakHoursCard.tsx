@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Trash2, Save, Loader2 } from 'lucide-react'
 import { useTheme } from '../../contexts/ThemeContext'
 import { DAY_LABELS, fetchPeakConfig, savePeakConfig, type PeakConfig } from '../../lib/peakHours'

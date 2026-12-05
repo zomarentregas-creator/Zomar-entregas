@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MapPin, Timer, Loader2 } from 'lucide-react'
 import { useTheme } from '../../contexts/ThemeContext'
 import { DEFAULT_WAIT, computeWait, fetchWaitConfig, markArrived, type WaitConfig } from '../../lib/waitTime'

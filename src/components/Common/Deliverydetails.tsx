@@ -14,6 +14,7 @@ import TrackingTimeline from '../shared/TrackingTimeline'
 import { buildSteps, trackingUrl, trackingShareText } from '../../lib/tracking'
 import ReportProblemModal from '../shared/ReportProblemModal'
 import ArrivalWait from './ArrivalWait'
+import LiveLocationCard from './LiveLocationCard'
 import { uploadDeliveryProof, getDeliveryProofUrls } from '../../lib/deliveryProof'
 import { delivererEarning, getItemPhotoUrls, categoryLabel } from '../../lib/deliveryFee'
 import WeightAdjustment from './WeightAdjustment'
@@ -597,6 +598,11 @@ export default function DeliveryDetails() {
             Partilha apenas com o entregador no momento da entrega.
           </div>
         </div>
+      )}
+
+      {!isDeliverer && delivery.entrepreneur_id === user?.id &&
+        (delivery.current_status === 'accepted' || delivery.current_status === 'in_progress') && (
+        <LiveLocationCard deliveryId={delivery.id} status={delivery.current_status} dark={isDarkMode} />
       )}
 
       <ArrivalWait

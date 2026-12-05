@@ -395,7 +395,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
           }`}
         >
           <span className={`inline-block w-2 h-2 rounded-full ${share.state === 'sharing' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} aria-hidden />
-          {share.state === 'sharing' && 'A partilhar a sua localização com o cliente'}
+          {share.state === 'sharing' && 'A partilhar a sua localização em tempo real com o cliente'}
           {share.state === 'denied' && 'Localização bloqueada: active-a no navegador para o cliente ver o trajeto'}
           {share.state === 'unsupported' && 'Este dispositivo não permite partilhar a localização'}
         </div>
