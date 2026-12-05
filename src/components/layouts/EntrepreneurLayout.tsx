@@ -91,7 +91,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
   const menuItems = [
     { path: '/entrepreneur/overview',          icon: <BarChart size={17}/>,   label: 'Visão Geral',     tip: 'Resumo das actividades' },
     { path: '/entrepreneur/active-deliveries', icon: <Package size={17}/>,    label: 'Entregas Ativas', tip: 'Entregas em andamento' },
-    { path: '/entrepreneur/new-delivery',      icon: <PlusCircle size={17}/>, label: 'Nova Entrega',    tip: 'Criar nova entrega' },
+    { path: '/entrepreneur/new-delivery',      icon: <PlusCircle size={17}/>, label: 'Nova encomenda',  tip: 'Enviar nova encomenda' },
     { path: '/entrepreneur/delivery-history',  icon: <History size={17}/>,    label: 'Histórico',       tip: 'Entregas concluídas' },
     { path: '/entrepreneur/subscription',      icon: <CreditCard size={17}/>, label: 'Saldo',           tip: 'Carregar saldo' },
   ];
