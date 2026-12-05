@@ -19,6 +19,7 @@ import {
   Loader2, RefreshCw,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import ReferralCard from './ReferralCard'
 import { useAuth } from '../../contexts/AuthContext'
 import { useNotifications } from '../../hooks/useNotifications'
 import { useReveal, useCountUp, spotlight } from '../../hooks/useMotion'
@@ -464,6 +465,8 @@ export default function Overview() {
             ))}
           </div>
         </div>
+
+        <ReferralCard isDark={isDarkMode} />
 
         {/* Recentes */}
         <div className="zm-reveal" style={delay(180)}>
