@@ -39,8 +39,6 @@ interface DeliveryRow {
 
 interface Courier { name: string; phone?: string }
 
-interface Credits { remaining: number; unlimited: boolean; planName?: string }
-
 // ─── Configuração de estados ──────────────────────────────────────────────────
 
 const ACTIVE = ['created', 'accepted', 'in_progress', 'picked_up']
@@ -98,7 +96,7 @@ export default function Overview() {
 
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([])
   const [courier, setCourier] = useState<Courier | null>(null)
-  const [credits, setCredits] = useState<Credits | null>(null)
+  const [balance, setBalance] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -135,25 +133,10 @@ export default function Overview() {
         setCourier(null)
       }
 
-      // créditos (entregas restantes do plano)
-      const { data: sub } = await supabase
-        .from('subscriptions')
-        .select('plan_name, max_deliveries, current_usage')
-        .eq('user_id', user.id)
-        .in('status', ['active', 'trialing'])
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (sub) {
-        const max = sub.max_deliveries ?? 0
-        setCredits({
-          remaining: Math.max(0, max - (sub.current_usage ?? 0)),
-          unlimited: max >= 999999,
-          planName: sub.plan_name,
-        })
-      } else {
-        setCredits(null)
-      }
+      // saldo pré-pago
+      const { data: bal } = await supabase
+        .from('delivery_credits').select('balance').eq('user_id', user.id).maybeSingle()
+      setBalance(bal ? Number(bal.balance) : 0)
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar dados')
     } finally {
@@ -203,7 +186,7 @@ export default function Overview() {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(active.destination_address)}`
     : '#'
 
-  const creditsLabel = credits ? (credits.unlimited ? 'Ilimitados' : `${credits.remaining} créditos`) : 'Sem plano'
+  const creditsLabel = balance != null ? `${balance.toLocaleString('pt-MZ')} MT` : 'Saldo'
 
   // Posição do estafeta no trajecto: começa em 0 e desliza até ao passo actual
   const targetPos = stepInfo ? STEP_POSITION[stepInfo.step] : 0
