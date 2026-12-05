@@ -1,4 +1,5 @@
 // src/components/deliverer/AvailableDeliveries.tsx
+import { haptic } from '../../lib/haptics'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -144,7 +145,7 @@ export default function AvailableDeliveries() {
         event:  '*',
         schema: 'public',
         table:  'deliveries',
-      }, load)
+      }, payload => { if (payload.eventType === 'INSERT') haptic.alert(); load() })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [load])
@@ -170,6 +171,7 @@ export default function AvailableDeliveries() {
       if (error) throw error
       if (!claimed?.length) {
         setDeliveries(prev => prev.filter(d => d.id !== delivery.id))
+        haptic.error()
         setFeedback({ type: 'error', msg: 'Esta entrega já foi aceite por outro entregador.' })
         return
       }
@@ -179,6 +181,7 @@ export default function AvailableDeliveries() {
       // ── Notificar empreendedor que a entrega foi aceite ───────────────────
       notifyEntrepreneur(delivery.id, 'delivery_accepted')
 
+      haptic.success()
       // Mostrar modal com instruções do código
       setCodeModal({ delivery, accepted: true })
       setDeliveries(prev => prev.filter(d => d.id !== delivery.id))
