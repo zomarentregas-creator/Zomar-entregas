@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import {
   Mail, Lock, AlertCircle, Eye, EyeOff,
   User, Truck, Store, Phone, CheckCircle, CreditCard,
-  Sun, Moon, X, ShieldCheck, MapPin, Zap,
+  Sun, Moon, X, ShieldCheck, MapPin, Zap, Gift,
 } from 'lucide-react'
 import { useAuth, UserRole } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { authLimiter } from '../lib/rateLimit'
+import { getStoredReferral, storeReferral } from '../lib/referrals'
 import { usePrefersReducedMotion, useParallax } from '../hooks/useMotion'
 import '../styles/zomar-motion.css'
 
@@ -141,6 +142,7 @@ export default function Login() {
   const [fullName, setFullName]               = useState('')
   const [userType, setUserType]               = useState<UserRole>('entrepreneur')
   const [phone, setPhone]                     = useState('')
+  const [refCode, setRefCode]                 = useState(() => getStoredReferral())
   const [docVal, setDocVal]                   = useState('')
   const [localLoading, setLocalLoading]       = useState(false)
   const [showPassword, setShowPassword]       = useState(false)
@@ -210,6 +212,7 @@ export default function Login() {
         setTimeout(() => switchMode('login'), 3000)
       } else if (mode === 'signup') {
         const safeRole: UserRole = userType === ('admin' as any) ? 'entrepreneur' : userType
+        storeReferral(refCode)
         const result = await signUp(email, password, fullName, safeRole, phone)
         if (!result.success) throw new Error(result.error || 'Erro ao criar conta')
         setSuccessMessage('✅ Conta criada! Verifique o seu email.')
@@ -442,6 +445,15 @@ export default function Login() {
                   <div className="group relative">
                     <Phone size={15} className={iconCls} />
                     <input type="tel" placeholder="Telefone" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} className={inputCls} />
+                  </div>
+                )}
+
+                {/* Código de convite (opcional, só clientes) */}
+                {mode === 'signup' && userType === 'entrepreneur' && (
+                  <div className="group relative">
+                    <Gift size={15} className={iconCls} />
+                    <input type="text" placeholder="Código de convite (opcional)" value={refCode} maxLength={12}
+                      onChange={e => setRefCode(e.target.value.toUpperCase())} className={inputCls} />
                   </div>
                 )}
 

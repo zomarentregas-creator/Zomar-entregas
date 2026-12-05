@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import AdminLayout from '../../components/Admin/Adminlayout'
 import PeakHoursCard from '../../components/Admin/PeakHoursCard'
 import WaitTimeCard from '../../components/Admin/WaitTimeCard'
+import ReferralConfigCard from '../../components/Admin/ReferralConfigCard'
 import { useTheme } from '../../contexts/ThemeContext'
 import { supabase } from '../../lib/supabase'
 import {
@@ -180,6 +181,7 @@ export default function AdminSettings() {
                 <>
                   <PeakHoursCard />
                   <WaitTimeCard />
+                  <ReferralConfigCard />
                   <SettingGroup title="Informações da Plataforma">
                     <SettingItem label="Nome da Plataforma" desc="O nome que aparece em toda a aplicação">
                       <input type="text" value={config.platform_name || ''}

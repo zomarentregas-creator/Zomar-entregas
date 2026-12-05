@@ -7,8 +7,10 @@ import './index.css'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { applyLocalPrefs } from './lib/preferences'
+import { captureReferral } from './lib/referrals'
 
 applyLocalPrefs()
+captureReferral()
 
 // ── Service Worker (PWA) ──────────────────────────────────────────────────
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
