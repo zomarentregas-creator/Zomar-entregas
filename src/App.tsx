@@ -8,7 +8,7 @@ import DeliveryDetails from './components/Common/Deliverydetails'
 import Login from './pages/LoginPremium'
 import AuthCallback from './pages/AuthCallback'
 import RoleSelection from './pages/RoleSelection/RoleSelection'
-import { Download, X, Smartphone } from 'lucide-react'
+import { Download, X, Smartphone, Share } from 'lucide-react'
 
 // ========== EMPREENDEDOR ==========
 import ActiveDeliveries from './components/entrepreneur/ActiveDeliveries'
@@ -64,11 +64,13 @@ function usePWAInstall() {
 
   useEffect(() => {
     // Detectar iOS
-    const ios = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase())
+    // (iPadOS 13+ apresenta-se como "Macintosh" mas tem ecrã táctil)
+    const ua = navigator.userAgent.toLowerCase()
+    const ios = /iphone|ipad|ipod/.test(ua) || (ua.includes('macintosh') && navigator.maxTouchPoints > 1)
     setIsIOS(ios)
 
-    // Detectar se já está instalado como PWA
-    if (window.matchMedia('(display-mode: standalone)').matches) {
+    // Detectar se já está instalado como PWA (no iOS: navigator.standalone)
+    if (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true) {
       setIsInstalled(true)
       return
     }
@@ -106,12 +108,17 @@ function PWAInstallBanner() {
     return Date.now() - Number(ts) < 7 * 24 * 60 * 60 * 1000
   })
 
+  const [showGuide, setShowGuide] = useState(false)
+
   const dismiss = () => {
     localStorage.setItem('pwa_dismissed', String(Date.now()))
     setDismissed(true)
   }
 
   if (isInstalled || dismissed) return null
+
+  // Navegadores embutidos (WhatsApp/Facebook/Instagram…) não deixam instalar
+  const inAppBrowser = /fban|fbav|instagram|line\/|micromessenger|tiktok|snapchat|twitter/i.test(navigator.userAgent)
 
   const bannerStyle: React.CSSProperties = {
     position: 'fixed',
@@ -151,13 +158,56 @@ function PWAInstallBanner() {
             Instalar ZOMAR
           </p>
           <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12, margin: '3px 0 0', lineHeight: 1.4 }}>
-            Toca em <strong>⎙ Partilhar</strong> → <strong>"Adicionar ao ecrã inicial"</strong>
+            No iPhone a instalação é feita à mão, em 3 passos rápidos.
           </p>
         </div>
+        <button onClick={() => setShowGuide(true)} style={{
+          background: 'white', border: 'none', borderRadius: 9, padding: '8px 13px',
+          fontWeight: 700, fontSize: 13, color: '#059669', cursor: 'pointer', flexShrink: 0,
+        }}>
+          Como instalar
+        </button>
         <button onClick={dismiss} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, flexShrink: 0 }}>
           <X size={18} color="white" />
         </button>
       </div>
+      {showGuide && (
+        <div onClick={() => setShowGuide(false)} style={{
+          position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            width: '100%', maxWidth: 480, background: '#0f1a1f', color: 'white',
+            borderRadius: '20px 20px 0 0', padding: '20px 20px calc(24px + env(safe-area-inset-bottom))',
+          }}>
+            <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 4px' }}>Instalar o ZOMAR no iPhone</p>
+            {inAppBrowser ? (
+              <p style={{ fontSize: 14, lineHeight: 1.5, color: '#fbbf24', margin: '8px 0 14px' }}>
+                Estás a abrir o ZOMAR dentro de outra aplicação (WhatsApp, Facebook, Instagram…), que não permite instalar.
+                Toca nos três pontos ou no ícone da bússola, escolhe <strong>"Abrir no Safari"</strong> e repete os passos lá.
+              </p>
+            ) : (
+              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', margin: '0 0 14px' }}>
+                Funciona no Safari (e no Chrome do iPhone com iOS 16.4 ou mais recente).
+              </p>
+            )}
+            <ol style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.9 }}>
+              <li>
+                Toca no botão <Share size={16} style={{ display: 'inline', verticalAlign: '-3px' }} /> <strong>Partilhar</strong>
+                {' '}(em baixo no Safari, ou no topo no iPad).
+              </li>
+              <li>Desliza e escolhe <strong>"Adicionar ao ecrã principal"</strong>.</li>
+              <li>Toca em <strong>"Adicionar"</strong>. O ZOMAR aparece no ecrã inicial como uma app.</li>
+            </ol>
+            <button onClick={() => setShowGuide(false)} style={{
+              marginTop: 18, width: '100%', height: 46, border: 'none', borderRadius: 12,
+              background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer',
+            }}>
+              Percebi
+            </button>
+          </div>
+        </div>
+      )}
     </>
   )
 
