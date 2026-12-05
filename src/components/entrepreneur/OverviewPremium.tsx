@@ -289,7 +289,7 @@ export default function Overview() {
         {/* CTA */}
         <button onClick={() => navigate('/entrepreneur/new-delivery')}
           className="group zm-press zm-sheen w-full h-14 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 bg-[length:180%_100%] bg-left hover:bg-right text-black font-bold text-base flex items-center justify-center gap-2 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.42)] hover:shadow-[0_14px_34px_-8px_rgba(16,185,129,0.55)] transition-[background-position,box-shadow,transform] duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080d10]">
-          Pedir entrega <ArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1.5" />
+          Enviar encomenda <ArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1.5" />
         </button>
 
         {/* Entrega em curso */}
