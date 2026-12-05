@@ -283,7 +283,7 @@ export default function Overview() {
         </div>
 
         <h1 className={`text-[1.75rem] sm:text-4xl font-extrabold leading-[1.15] tracking-tight max-w-md ${strong}`}>
-          Que entrega precisas <span className="zm-gradient-text">hoje?</span>
+          O que queres enviar <span className="zm-gradient-text">hoje?</span>
         </h1>
 
         {/* CTA */}

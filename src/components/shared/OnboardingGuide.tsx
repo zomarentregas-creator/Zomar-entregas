@@ -33,7 +33,7 @@ const STEPS: Record<GuideRole, Step[]> = {
     { icon: CreditCard, title: '1. Carregue saldo', path: '/entrepreneur/subscription',
       text: 'As entregas são ilimitadas e paga só a taxa de cada uma. Carregue saldo em "Saldo" escolhendo um pacote.' },
     { icon: PlusCircle, title: '2. Crie uma entrega', path: '/entrepreneur/new-delivery',
-      text: 'Em "Nova Entrega" indique o que vai ser entregue, a morada de recolha, a morada de destino e o valor do item. Os entregadores verificados são avisados na hora.' },
+      text: 'Em "Nova encomenda" indique o que vai ser entregue, a morada de recolha, a morada de destino e o valor do item. Os entregadores verificados são avisados na hora.' },
     { icon: Package, title: '3. Acompanhe o pedido', path: '/entrepreneur/active-deliveries',
       text: 'Em "Entregas Ativas" vê o estado de cada entrega: à espera de entregador, a caminho da recolha ou em rota. Pode cancelar enquanto o item não for recolhido.' },
     { icon: KeyRound, title: '4. Código de confirmação',
