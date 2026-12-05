@@ -1,4 +1,5 @@
 // src/components/Common/Deliverydetails.tsx
+import { haptic } from '../../lib/haptics'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import {
@@ -236,6 +237,7 @@ export default function DeliveryDetails() {
           .eq('id', delivery.id)
         if (error) throw error
 
+        haptic.success()
         setFeedback({ type: 'ok', msg: '📦 Item recolhido com sucesso!' })
         setActionModal(null)
         load()
@@ -260,11 +262,13 @@ export default function DeliveryDetails() {
         })
         if (error) throw error
         if (!data?.success) {
+          haptic.error()
           setCodeError(data?.error || 'Código incorrecto.')
           setActionLoading(false)
           return
         }
 
+        haptic.success()
         setFeedback({ type: 'ok', msg: '✅ Entrega concluída com sucesso!' + proofWarn })
         setActionModal(null)
         setCodeInput('')
@@ -272,6 +276,7 @@ export default function DeliveryDetails() {
         load()
       }
     } catch (e: any) {
+      haptic.error()
       setCodeError(e.message || 'Erro. Tenta novamente.')
     } finally {
       setActionLoading(false)

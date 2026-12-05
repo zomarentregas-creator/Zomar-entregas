@@ -6,6 +6,7 @@
  * - Notificações: gravadas em `notification_settings` (o servidor respeita-as).
  * - Entregas (empresário): endereço e item predefinidos que pré-preenchem "Nova entrega".
  */
+import { hapticsEnabled, hapticsSupported, setHapticsEnabled } from '../../lib/haptics'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -33,6 +34,7 @@ export default function Settings() {
   const base = `/${role}`
 
   const [a11y, setA11y] = useState<A11yPrefs>(loadLocalA11y)
+  const [haptics, setHaptics] = useState<boolean>(hapticsEnabled)
   const [compact, setCompact] = useState<boolean>(loadLocalCompact)
   const [mode, setMode] = useState<ThemeMode>(() => loadThemeMode() ?? (localStorage.getItem(themeKey(role)) === 'light' ? 'light' : 'dark'))
   const [notif, setNotif] = useState<Notif>(NOTIF_DEFAULTS)
@@ -151,6 +153,9 @@ export default function Settings() {
         <Switch label="Reduzir animações" desc="Remove movimentos e transições. Útil se tem sensibilidade ao movimento." checked={a11y.motion === 'reduce'} onChange={c => setA11yKey('motion', c ? 'reduce' : 'system')} dark={isDark} />
         <Switch label="Letra de leitura fácil" desc="Tipo de letra mais espaçado e com formas bem distintas." checked={a11y.readableFont} onChange={c => setA11yKey('readableFont', c)} dark={isDark} />
         <Switch label="Destaque forte do foco" desc="Contorno amarelo bem visível ao navegar com o teclado." checked={a11y.strongFocus} onChange={c => setA11yKey('strongFocus', c)} dark={isDark} />
+        {hapticsSupported() && (
+          <Switch label="Vibração" desc="Vibra ao aceitar, recolher, entregar e quando há novidades importantes." checked={haptics} onChange={c => { setHaptics(c); setHapticsEnabled(c) }} dark={isDark} />
+        )}
         <Switch label="Botões maiores" desc="Áreas de toque maiores, mais fáceis de acertar com o dedo." checked={a11y.bigTargets} onChange={c => setA11yKey('bigTargets', c)} dark={isDark} />
         <button type="button" onClick={resetLook}
           className={`inline-flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg border ${dk('border-white/15 text-gray-200 hover:bg-white/5', 'border-gray-300 text-gray-700 hover:bg-gray-100')}`}>

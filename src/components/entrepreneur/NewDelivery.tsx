@@ -1,5 +1,6 @@
 // src/components/entrepreneur/NewDelivery.tsx
 
+import { haptic } from '../../lib/haptics'
 import { useState, useEffect, useCallback } from 'react'
 import { fetchRemoteSettings } from '../../lib/preferences'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -325,6 +326,7 @@ export default function NewDelivery() {
         setPhotoWarning(null)
       }
 
+      haptic.success()
       setCreatedId(delivery.id)
       void loadSub()
       // Destino no mapa (para estimativa de chegada); não bloqueia nem falha a criação
@@ -345,6 +347,7 @@ export default function NewDelivery() {
       } else {
         setError(e.message || 'Erro ao criar entrega. Tenta novamente.')
       }
+      haptic.error()
       console.error('[NewDelivery] handleSubmit:', e)
     } finally {
       setLoading(false)

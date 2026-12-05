@@ -1,4 +1,5 @@
 // src/components/entrepreneur/ActiveDeliveries.tsx
+import { haptic } from '../../lib/haptics'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -116,7 +117,11 @@ export default function ActiveDeliveries() {
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'deliveries',
         filter: `entrepreneur_id=eq.${user.id}`,
-      }, load)
+      }, payload => {
+        // vibra quando o estado da entrega muda (aceite, recolhida, concluída)
+        if (payload.eventType === 'UPDATE' && (payload.new as any)?.current_status !== (payload.old as any)?.current_status) haptic.alert()
+        load()
+      })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [user?.id, load])
