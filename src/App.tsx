@@ -10,7 +10,7 @@ import AuthCallback from './pages/AuthCallback'
 import RoleSelection from './pages/RoleSelection/RoleSelection'
 import { Download, X, Smartphone } from 'lucide-react'
 import { detectIOS, installNow, usePWAState } from './lib/pwaInstall'
-import { IOSInstallGuide } from './components/shared/InstallAppButton'
+import { IOSInstallGuide, openIOSShare } from './components/shared/InstallAppButton'
 
 // ========== EMPREENDEDOR ==========
 import ActiveDeliveries from './components/entrepreneur/ActiveDeliveries'
@@ -120,14 +120,14 @@ function PWAInstallBanner() {
             Instalar ZOMAR
           </p>
           <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12, margin: '3px 0 0', lineHeight: 1.4 }}>
-            No iPhone a instalação é feita à mão, em 3 passos rápidos.
+            Toca em Instalar e escolhe «Adicionar ao ecrã principal».
           </p>
         </div>
-        <button onClick={() => setShowGuide(true)} style={{
+        <button onClick={async () => { if (!(await openIOSShare())) setShowGuide(true) }} style={{
           background: 'white', border: 'none', borderRadius: 9, padding: '8px 13px',
           fontWeight: 700, fontSize: 13, color: '#059669', cursor: 'pointer', flexShrink: 0,
         }}>
-          Como instalar
+          Instalar
         </button>
         <button onClick={dismiss} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, flexShrink: 0 }}>
           <X size={18} color="white" />

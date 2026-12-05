@@ -4,44 +4,34 @@ import { useState } from 'react'
 import { Download, Share, Smartphone } from 'lucide-react'
 import { detectIOS, inAppBrowser, installNow, usePWAState } from '../../lib/pwaInstall'
 
+/** iPhone/Safari: abre diretamente a folha de partilha. Devolve false se não for possível (usar o guia). */
+export async function openIOSShare(): Promise<boolean> {
+  if (inAppBrowser() || typeof (navigator as any).share !== 'function') return false
+  try { await (navigator as any).share({ title: 'ZOMAR Entregas', url: window.location.origin }) } catch { /* cancelado */ }
+  return true
+}
+
+// Só aparece quando o menu Partilhar não pode abrir sozinho (navegador embutido ou sem suporte).
 export function IOSInstallGuide({ onClose }: { onClose: () => void }) {
   const inApp = inAppBrowser()
-  // Safari do iPhone: abre diretamente a folha de partilha (que já tem "Adicionar ao ecrã principal")
-  const canShare = typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function'
-  const openShare = async () => {
-    try { await (navigator as any).share({ title: 'ZOMAR Entregas', url: window.location.origin }) } catch { /* cancelado */ }
-  }
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: '#0f1a1f', color: 'white', borderRadius: '20px 20px 0 0', padding: '20px 20px calc(24px + env(safe-area-inset-bottom))' }}>
-        <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 4px' }}>Instalar o ZOMAR no iPhone</p>
         {inApp ? (
-          <p style={{ fontSize: 14, lineHeight: 1.5, color: '#fbbf24', margin: '8px 0 14px' }}>
-            Estás a abrir o ZOMAR dentro de outra aplicação (WhatsApp, Facebook, Instagram…), que não permite instalar.
-            Toca nos três pontos ou no ícone da bússola, escolhe <strong>"Abrir no Safari"</strong> e repete os passos lá.
-          </p>
+          <>
+            <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 8px' }}>Abre no Safari</p>
+            <p style={{ fontSize: 15, lineHeight: 1.5, margin: 0, color: 'rgba(255,255,255,0.85)' }}>
+              Esta aplicação não deixa instalar. Toca nos três pontos ou na bússola e escolhe <strong>"Abrir no Safari"</strong>.
+            </p>
+          </>
         ) : (
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', margin: '0 0 14px' }}>
-            Funciona no Safari (e no Chrome do iPhone com iOS 16.4 ou mais recente).
-          </p>
+          <>
+            <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 8px' }}>Instalar o ZOMAR</p>
+            <p style={{ fontSize: 15, lineHeight: 1.6, margin: 0, color: 'rgba(255,255,255,0.85)' }}>
+              Toca em <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> e depois em <strong>"Adicionar ao ecrã principal"</strong>.
+            </p>
+          </>
         )}
-        {!inApp && canShare && (
-          <button onClick={openShare} style={{ marginBottom: 14, width: '100%', height: 48, border: 'none', borderRadius: 12, background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Share size={18} /> Abrir o menu Partilhar
-          </button>
-        )}
-        {[
-          canShare && !inApp
-            ? <>Toca no botão verde acima (ou no <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> em baixo).</>
-            : <>Toca no botão <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> <strong>Partilhar</strong> (em baixo no Safari, ou no topo no iPad).</>,
-          <>Desliza para cima e toca em <strong>"Adicionar ao ecrã principal"</strong>.</>,
-          <>Toca em <strong>"Adicionar"</strong> (canto superior direito). Pronto, o ZOMAR fica no ecrã inicial.</>,
-        ].map((t, i) => (
-          <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 12, fontSize: 15, lineHeight: 1.45 }}>
-            <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 13, background: 'rgba(16,185,129,0.2)', color: '#34d399', fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
-            <span>{t}</span>
-          </div>
-        ))}
         <button onClick={onClose} style={{ marginTop: 18, width: '100%', height: 46, border: 'none', borderRadius: 12, background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
           Percebi
         </button>
@@ -61,7 +51,7 @@ export default function InstallAppButton({ dark = true, className = '' }: { dark
   }
 
   const click = async () => {
-    if (ios) return setGuide(true)
+    if (ios) { if (!(await openIOSShare())) setGuide(true); return }
     if (canPrompt) { await installNow(); return }
     setHint(true) // navegador sem instalação automática (ex.: Firefox, ou já recusada)
   }
@@ -90,7 +80,7 @@ export function InstallMenuItem({ dark = true }: { dark?: boolean }) {
   const ios = detectIOS()
   if (installed) return null
   const click = async () => {
-    if (ios) return setGuide(true)
+    if (ios) { if (!(await openIOSShare())) setGuide(true); return }
     if (canPrompt) { await installNow(); return }
     setHint(h => !h)
   }
