@@ -30,8 +30,8 @@ const STEPS: Record<GuideRole, Step[]> = {
   entrepreneur: [
     { icon: Sparkles, title: 'Bem-vindo à ZOMAR',
       text: 'Em poucos passos fica a saber como pedir entregas, acompanhá-las e confirmar a receção. Pode sair deste guia quando quiser.' },
-    { icon: CreditCard, title: '1. Escolha um plano', path: '/entrepreneur/subscription',
-      text: 'Para criar entregas precisa de um plano ativo. Compare os planos em "Plano" e comece com o período de teste de 7 dias.' },
+    { icon: CreditCard, title: '1. Carregue saldo', path: '/entrepreneur/subscription',
+      text: 'As entregas são ilimitadas e paga só a taxa de cada uma. Carregue saldo em "Saldo" escolhendo um pacote.' },
     { icon: PlusCircle, title: '2. Crie uma entrega', path: '/entrepreneur/new-delivery',
       text: 'Em "Nova Entrega" indique o que vai ser entregue, a morada de recolha, a morada de destino e o valor do item. Os entregadores verificados são avisados na hora.' },
     { icon: Package, title: '3. Acompanhe o pedido', path: '/entrepreneur/active-deliveries',

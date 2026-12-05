@@ -255,7 +255,7 @@ export default function NewDelivery() {
     if (w > pricing.max_kg) return `Acima de ${pricing.max_kg} kg: contacta a ZOMAR para combinar a entrega.`
     const val = parseFloat(estimatedValue)
     if (!estimatedValue || isNaN(val) || val <= 0) return 'Valor estimado inválido.'
-    if (val > maxCoverage) return `Valor excede a cobertura do plano (máx: ${fmtMZN(maxCoverage)}).`
+    if (val > maxCoverage) return `Valor excede o máximo por entrega (máx: ${fmtMZN(maxCoverage)}).`
     if (isScheduled) return validateWindow()
     return null
   }
@@ -379,7 +379,7 @@ export default function NewDelivery() {
     <div className="min-h-[400px] flex items-center justify-center">
       <div className="text-center">
         <Loader2 className={`animate-spin h-10 w-10 mx-auto mb-4 ${dk('text-emerald-400', 'text-emerald-600')}`} />
-        <p className={`text-sm ${dk('text-gray-400', 'text-gray-500')}`}>A verificar plano activo…</p>
+        <p className={`text-sm ${dk('text-gray-400', 'text-gray-500')}`}>A verificar saldo…</p>
       </div>
     </div>
   )
@@ -395,13 +395,13 @@ export default function NewDelivery() {
           Saldo Necessário
         </h2>
         <p className={`text-sm mb-6 ${dk('text-gray-400', 'text-gray-500')}`}>
-          Para criar entregas precisas de saldo. Compra um pacote pré-pago; os planos mensais dão desconto em todas as taxas.
+          Para criar entregas precisas de saldo. Compra um pacote pré-pago e faz as entregas que quiseres.
         </p>
         <button
           onClick={() => navigate('/entrepreneur/subscription')}
           className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-xl transition-all"
         >
-          Ver Planos e Pacotes
+          Ver pacotes de saldo
         </button>
       </div>
     </div>

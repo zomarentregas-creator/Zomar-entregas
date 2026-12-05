@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { PLANS, PLAN_MAP, formatMZN, stripeEnabled, type Plan } from '../config/plans'
 import { useStripe } from '../hooks/useStripe'
+import { PLANS_ENABLED } from '../lib/features'
 import CreditPacks from '../components/entrepreneur/CreditPacks'
 import { PAYMENT_ACCOUNTS, WHATSAPP_DISPLAY, whatsappLink } from '../config/payments'
 import { stagger } from '../components/Common/MotionKit'
@@ -189,9 +190,9 @@ export default function SubscriptionPage() {
         )}
         <div>
           <h2 className={`text-2xl font-bold ${dk('text-white','text-gray-900')}`}>
-            {step==='plans'?'Planos e Subscrição':step==='choose_method'?'Como queres pagar?':step==='mobile_instructions'?'Instruções de pagamento':step==='processing'?'A processar…':step==='success'?'Pedido registado!':'Algo correu mal'}
+            {step==='plans'?(PLANS_ENABLED?'Planos e Subscrição':'Saldo e pacotes'):step==='choose_method'?'Como queres pagar?':step==='mobile_instructions'?'Instruções de pagamento':step==='processing'?'A processar…':step==='success'?'Pedido registado!':'Algo correu mal'}
           </h2>
-          {step==='plans' && <p className={`text-sm mt-0.5 ${dk('text-gray-400','text-gray-500')}`}>Pagamento por carteira móvel ou transferência · Plano activado pela equipa ZOMAR</p>}
+          {step==='plans' && <p className={`text-sm mt-0.5 ${dk('text-gray-400','text-gray-500')}`}>{PLANS_ENABLED?'Pagamento por carteira móvel ou transferência · Plano activado pela equipa ZOMAR':'Entregas ilimitadas: carrega saldo e paga só a taxa de cada entrega'}</p>}
         </div>
       </div>
 
@@ -206,7 +207,7 @@ export default function SubscriptionPage() {
       {/* PLANOS */}
       {step==='plans' && (<>
         <CreditPacks isDark={isDark}/>
-        {!loadSub && sub && (
+        {PLANS_ENABLED && !loadSub && sub && (
           <div className={`${card} p-5`}>
             <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
               <div>
@@ -285,7 +286,7 @@ export default function SubscriptionPage() {
           </div>
         )}
 
-        <div>
+        {PLANS_ENABLED && (<div>
           <h3 className={`text-sm font-bold uppercase tracking-wider mb-4 ${dk('text-gray-500','text-gray-400')}`}>{sub?'Mudar de plano':'Escolhe o teu plano'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {PLANS.map((plan, pIdx)=>{
@@ -325,7 +326,7 @@ export default function SubscriptionPage() {
               )
             })}
           </div>
-        </div>
+        </div>)}
       </>)}
 
       {/* ESCOLHER MÉTODO */}

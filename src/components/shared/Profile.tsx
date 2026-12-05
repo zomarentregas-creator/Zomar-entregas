@@ -20,6 +20,7 @@ import { captchaOptions } from '../../lib/captcha'
 import { useAuth } from '../../contexts/AuthContext'
 import DeleteAccountModal from './DeleteAccountModal'
 import TwoFactorPanel from './TwoFactorPanel'
+import { PLANS_ENABLED } from '../../lib/features'
 
 /* ─────────────────────────────────────────────────────────────────────────────
    TYPES
@@ -861,7 +862,7 @@ export default function Profile() {
                 </div>
               </div>
               <hr className="dp-divider"/>
-              {!isDeliverer && stats.planName && (
+              {PLANS_ENABLED && !isDeliverer && stats.planName && (
                 <div style={{background:'rgba(139,92,246,.08)', border:'1px solid rgba(139,92,246,.2)', borderRadius:10, padding:'12px 14px', marginBottom:16}}>
                   <div style={{fontSize:11, fontWeight:700, letterSpacing:1.5, textTransform:'uppercase', color:'#a78bfa', marginBottom:6}}>Plano Activo</div>
                   <div style={{fontFamily:'var(--fontC)', fontWeight:900, fontSize:16, color:'#a78bfa'}}>{stats.planName}</div>
@@ -917,7 +918,7 @@ export default function Profile() {
                   { label:'Alterar senha',       icon:Lock,       action:() => { setActiveTab('Segurança'); setChangingPw(true) } },
                   { label:'Ver estatísticas',    icon:TrendingUp, action:() => setActiveTab('Estatísticas') },
                   { label:'Preferências',        icon:Bell,       action:() => setActiveTab('Preferências') },
-                  ...(!isDeliverer ? [{ label:'Gerir plano', icon:Star, action:() => navigate('/entrepreneur/subscription') }] : []),
+                  ...(!isDeliverer ? [{ label:'Saldo e pacotes', icon:Star, action:() => navigate('/entrepreneur/subscription') }] : []),
                   { label:'Central de ajuda',    icon:HelpCircle, action:() => navigate(`/${role}/help`) },
                 ].map(({ label, icon:Icon, action }) => (
                   <button key={label} className="dp-cfgbtn" onClick={action}>
@@ -978,6 +979,7 @@ export default function Profile() {
                 <div className="dp-srow"><div className="dp-srow-l"><Clock size={13} style={{color:'var(--text3)'}}/>Membro desde</div><div className="dp-srow-v">{stats.memberSince}</div></div>
               </div>
               <div className="dp-col3">
+                {PLANS_ENABLED && (
                 <div className="dp-panel">
                   <div className="dp-ptitle"><Shield size={13}/>Plano</div>
                   {stats.planName ? (
@@ -997,6 +999,7 @@ export default function Profile() {
                     </div>
                   )}
                 </div>
+                )}
                 <div className="dp-panel">
                   <div className="dp-ptitle"><Star size={13}/>Confiança</div>
                   <div style={{textAlign:'center', padding:'10px 0 14px'}}>

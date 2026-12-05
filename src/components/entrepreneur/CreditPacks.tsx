@@ -165,7 +165,7 @@ export default function CreditPacks({ isDark }: { isDark: boolean }) {
       )}
 
       <p className={`text-[11px] ${dk('text-gray-600', 'text-gray-400')}`}>
-        Com plano mensal activo, o plano cobre as entregas. Cancelar uma entrega antes de haver entregador devolve o saldo.
+        Cancelar uma entrega antes de haver entregador devolve o saldo.
       </p>
 
       {ledger.length > 0 && (

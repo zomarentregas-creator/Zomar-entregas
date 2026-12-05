@@ -93,7 +93,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
     { path: '/entrepreneur/active-deliveries', icon: <Package size={17}/>,    label: 'Entregas Ativas', tip: 'Entregas em andamento' },
     { path: '/entrepreneur/new-delivery',      icon: <PlusCircle size={17}/>, label: 'Nova Entrega',    tip: 'Criar nova entrega' },
     { path: '/entrepreneur/delivery-history',  icon: <History size={17}/>,    label: 'Histórico',       tip: 'Entregas concluídas' },
-    { path: '/entrepreneur/subscription',      icon: <CreditCard size={17}/>, label: 'Plano',           tip: 'Gerir subscrição' },
+    { path: '/entrepreneur/subscription',      icon: <CreditCard size={17}/>, label: 'Saldo',           tip: 'Carregar saldo' },
   ];
 
   const accountItems = [
@@ -385,7 +385,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
       </nav>
 
       <OnboardingGuide role="entrepreneur" isDarkMode={isDarkMode}/>
-      <SupportButton isDarkMode={isDarkMode} raiseOnMobile quickQuestions={['Como criar uma entrega?','Como alterar o meu plano?','Problemas com pagamento']}/>
+      <SupportButton isDarkMode={isDarkMode} raiseOnMobile quickQuestions={['Como criar uma entrega?','Como carregar saldo?','Problemas com pagamento']}/>
     </div>
   );
 };
