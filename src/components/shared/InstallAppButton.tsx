@@ -64,3 +64,31 @@ export default function InstallAppButton({ dark = true, className = '' }: { dark
     </div>
   )
 }
+
+/** Versão compacta para o menu lateral. Esconde-se se a app já estiver instalada. */
+export function InstallMenuItem({ dark = true }: { dark?: boolean }) {
+  const { canPrompt, installed } = usePWAState()
+  const [guide, setGuide] = useState(false)
+  const [hint, setHint] = useState(false)
+  const ios = detectIOS()
+  if (installed) return null
+  const click = async () => {
+    if (ios) return setGuide(true)
+    if (canPrompt) { await installNow(); return }
+    setHint(h => !h)
+  }
+  return (
+    <>
+      <button type="button" onClick={click}
+        className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${dark ? 'text-emerald-400 hover:bg-emerald-500/10' : 'text-emerald-700 hover:bg-emerald-50'}`}>
+        {ios ? <Smartphone size={13} /> : <Download size={13} />}<span>Instalar app</span>
+      </button>
+      {hint && (
+        <p className={`px-3 pb-1 text-[11px] leading-snug ${dark ? 'text-gray-400' : 'text-gray-600'}`}>
+          Menu do navegador (⋮) → <strong>"Instalar app"</strong> ou <strong>"Adicionar ao ecrã inicial"</strong>.
+        </p>
+      )}
+      {guide && <IOSInstallGuide onClose={() => setGuide(false)} />}
+    </>
+  )
+}

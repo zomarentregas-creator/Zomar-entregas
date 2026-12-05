@@ -1,5 +1,6 @@
 'use client';
 
+import { InstallMenuItem } from '../shared/InstallAppButton';
 import React, { useState, useEffect } from 'react';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useDismiss } from '../../hooks/useDismiss';
@@ -209,6 +210,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
               <p className={`text-[11px] ${dk('text-emerald-400', 'text-emerald-600')}`}>Empreendedor</p>
             </div>
           </div>
+          <InstallMenuItem dark={isDarkMode} />
           <button onClick={toggleTheme}
             className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${dk('text-gray-400 hover:text-white hover:bg-white/5', 'text-gray-600 hover:text-gray-900 hover:bg-gray-100')}`}>
             {isDarkMode ? <><Sun size={13}/><span>Modo Claro</span></> : <><Moon size={13}/><span>Modo Escuro</span></>}
