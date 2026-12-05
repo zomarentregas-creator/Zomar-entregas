@@ -6,6 +6,11 @@ import { detectIOS, inAppBrowser, installNow, usePWAState } from '../../lib/pwaI
 
 export function IOSInstallGuide({ onClose }: { onClose: () => void }) {
   const inApp = inAppBrowser()
+  // Safari do iPhone: abre diretamente a folha de partilha (que já tem "Adicionar ao ecrã principal")
+  const canShare = typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function'
+  const openShare = async () => {
+    try { await (navigator as any).share({ title: 'ZOMAR Entregas', url: window.location.origin }) } catch { /* cancelado */ }
+  }
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: '#0f1a1f', color: 'white', borderRadius: '20px 20px 0 0', padding: '20px 20px calc(24px + env(safe-area-inset-bottom))' }}>
@@ -20,11 +25,23 @@ export function IOSInstallGuide({ onClose }: { onClose: () => void }) {
             Funciona no Safari (e no Chrome do iPhone com iOS 16.4 ou mais recente).
           </p>
         )}
-        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.9 }}>
-          <li>Toca no botão <Share size={16} style={{ display: 'inline', verticalAlign: '-3px' }} /> <strong>Partilhar</strong> (em baixo no Safari, ou no topo no iPad).</li>
-          <li>Desliza e escolhe <strong>"Adicionar ao ecrã principal"</strong>.</li>
-          <li>Toca em <strong>"Adicionar"</strong>. O ZOMAR aparece no ecrã inicial como uma app.</li>
-        </ol>
+        {!inApp && canShare && (
+          <button onClick={openShare} style={{ marginBottom: 14, width: '100%', height: 48, border: 'none', borderRadius: 12, background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <Share size={18} /> Abrir o menu Partilhar
+          </button>
+        )}
+        {[
+          canShare && !inApp
+            ? <>Toca no botão verde acima (ou no <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> em baixo).</>
+            : <>Toca no botão <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> <strong>Partilhar</strong> (em baixo no Safari, ou no topo no iPad).</>,
+          <>Desliza para cima e toca em <strong>"Adicionar ao ecrã principal"</strong>.</>,
+          <>Toca em <strong>"Adicionar"</strong> (canto superior direito). Pronto, o ZOMAR fica no ecrã inicial.</>,
+        ].map((t, i) => (
+          <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 12, fontSize: 15, lineHeight: 1.45 }}>
+            <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 13, background: 'rgba(16,185,129,0.2)', color: '#34d399', fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+            <span>{t}</span>
+          </div>
+        ))}
         <button onClick={onClose} style={{ marginTop: 18, width: '100%', height: 46, border: 'none', borderRadius: 12, background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
           Percebi
         </button>
