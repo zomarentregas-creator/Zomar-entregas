@@ -4,14 +4,7 @@ import { useState } from 'react'
 import { Download, Share, Smartphone } from 'lucide-react'
 import { detectIOS, inAppBrowser, installNow, usePWAState } from '../../lib/pwaInstall'
 
-/** iPhone/Safari: abre diretamente a folha de partilha. Devolve false se não for possível (usar o guia). */
-export async function openIOSShare(): Promise<boolean> {
-  if (inAppBrowser() || typeof (navigator as any).share !== 'function') return false
-  try { await (navigator as any).share({ title: 'ZOMAR Entregas', url: window.location.origin }) } catch { /* cancelado */ }
-  return true
-}
-
-// Só aparece quando o menu Partilhar não pode abrir sozinho (navegador embutido ou sem suporte).
+// Guia curto: no iOS a página não consegue abrir 'Adicionar ao ecrã principal' (só o menu do Safari tem essa opção).
 export function IOSInstallGuide({ onClose }: { onClose: () => void }) {
   const inApp = inAppBrowser()
   return (
@@ -26,10 +19,16 @@ export function IOSInstallGuide({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 8px' }}>Instalar o ZOMAR</p>
-            <p style={{ fontSize: 15, lineHeight: 1.6, margin: 0, color: 'rgba(255,255,255,0.85)' }}>
-              Toca em <Share size={15} style={{ display: 'inline', verticalAlign: '-3px' }} /> e depois em <strong>"Adicionar ao ecrã principal"</strong>.
-            </p>
+            <p style={{ fontWeight: 800, fontSize: 17, margin: '0 0 12px' }}>Instalar o ZOMAR em 2 toques</p>
+            {[
+              <>Toca no ícone <Share size={16} style={{ display: 'inline', verticalAlign: '-3px' }} /> <strong>Partilhar</strong> do Safari (junto ao endereço ou em baixo).</>,
+              <>Escolhe <strong>"Adicionar ao ecrã principal"</strong> e depois <strong>"Adicionar"</strong>.</>,
+            ].map((t, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 10, fontSize: 15, lineHeight: 1.45 }}>
+                <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 13, background: 'rgba(16,185,129,0.2)', color: '#34d399', fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+                <span>{t}</span>
+              </div>
+            ))}
           </>
         )}
         <button onClick={onClose} style={{ marginTop: 18, width: '100%', height: 46, border: 'none', borderRadius: 12, background: '#10b981', color: '#04120c', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
@@ -51,7 +50,7 @@ export default function InstallAppButton({ dark = true, className = '' }: { dark
   }
 
   const click = async () => {
-    if (ios) { if (!(await openIOSShare())) setGuide(true); return }
+    if (ios) return setGuide(true)
     if (canPrompt) { await installNow(); return }
     setHint(true) // navegador sem instalação automática (ex.: Firefox, ou já recusada)
   }
@@ -80,7 +79,7 @@ export function InstallMenuItem({ dark = true }: { dark?: boolean }) {
   const ios = detectIOS()
   if (installed) return null
   const click = async () => {
-    if (ios) { if (!(await openIOSShare())) setGuide(true); return }
+    if (ios) return setGuide(true)
     if (canPrompt) { await installNow(); return }
     setHint(h => !h)
   }
