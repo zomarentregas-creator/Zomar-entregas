@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { delivererEarning } from '../../lib/deliveryFee'
 import { supabase } from '../../lib/supabase'
+import { mapsDirectionsUrl, type GeoPoint } from '../../lib/geo'
 import { useAuth } from '../../contexts/AuthContext'
 import { AnimatedNumber, PageSkeleton, stagger } from '../Common/MotionKit'
 import { spotlight } from '../../hooks/useMotion'
@@ -150,6 +151,22 @@ export default function DelivererDashboard() {
 
   useEffect(() => { load() }, [load])
 
+  // pontos de recolha/entrega da entrega actual (para abrir o mapa no sítio certo)
+  const [geoPts, setGeoPts] = useState<{ origin: GeoPoint | null; dest: GeoPoint | null } | null>(null)
+  const currentId = active[0]?.id
+  useEffect(() => {
+    setGeoPts(null)
+    if (!currentId) return
+    let off = false
+    void supabase.from('delivery_geo').select('origin_lat,origin_lng,dest_lat,dest_lng').eq('delivery_id', currentId).maybeSingle()
+      .then(({ data }) => {
+        if (off || !data) return
+        const pt = (la: number | null, ln: number | null): GeoPoint | null => (la != null && ln != null ? { lat: la, lng: ln } : null)
+        setGeoPts({ origin: pt(data.origin_lat, data.origin_lng), dest: pt(data.dest_lat, data.dest_lng) })
+      })
+    return () => { off = true }
+  }, [currentId])
+
   useEffect(() => {
     if (!user?.id) return
     const ch = supabase.channel('dash-deliverer')
@@ -166,7 +183,11 @@ export default function DelivererDashboard() {
   const mapTarget = current
     ? (current.current_status === 'accepted' ? current.origin_address : current.destination_address)
     : ''
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapTarget)}`
+  // coordenadas guardadas (escolhidas nas sugestões) → rota exacta; senão, endereço + "Moçambique"
+  const mapPt: GeoPoint | null = current && geoPts
+    ? (current.current_status === 'accepted' ? geoPts.origin : geoPts.dest)
+    : null
+  const mapsUrl = mapsDirectionsUrl(mapPt, mapTarget)
 
   const card = `rounded-2xl border ${dk('bg-[#111a1f] border-white/[0.07]', 'bg-white border-gray-200 shadow-sm')}`
   const subtle = dk('text-gray-400', 'text-gray-500')
