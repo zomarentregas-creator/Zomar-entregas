@@ -53,6 +53,9 @@ interface ActiveSubscription {
   status:         string
 }
 
+const parseWeight = (v: string) => parseFloat(v.replace(',', '.'))
+const fmtKg = (n: number) => String(n).replace('.', ',')
+
 export default function NewDelivery() {
   const { user }  = useAuth()
   const navigate  = useNavigate()
@@ -76,6 +79,7 @@ export default function NewDelivery() {
   const [notes,              setNotes]              = useState('')
   const [itemCategory,       setItemCategory]       = useState('')
   const [weightKg,           setWeightKg]           = useState('')
+  const [weightNote,         setWeightNote]         = useState<string | null>(null)
   const [isSensitive,        setIsSensitive]        = useState(false)
   const [photos,             setPhotos]             = useState<File[]>([])
   const [photoPreviews,      setPhotoPreviews]      = useState<string[]>([])
@@ -147,6 +151,21 @@ export default function NewDelivery() {
     navigate(location.pathname, { replace: true, state: null })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Ajusta o peso ao aceite: sobe para o próximo 0,5 kg (a taxa conta kg inteiros por cima) e limita ao máximo.
+  const normalizeWeight = () => {
+    if (!weightKg.trim()) return
+    const w = parseWeight(weightKg)
+    if (isNaN(w) || w <= 0) { setWeightKg(''); setWeightNote('Indica um peso válido, por exemplo 2 ou 2,5.'); return }
+    if (w > pricing.max_kg) {
+      setWeightKg(String(pricing.max_kg))
+      setWeightNote(`O máximo por entrega é ${fmtKg(pricing.max_kg)} kg: ajustámos ${fmtKg(w)} kg para ${fmtKg(pricing.max_kg)} kg. Se pesa mais, divide em várias entregas.`)
+      return
+    }
+    const up = Math.max(0.5, Math.ceil(w * 2) / 2)
+    if (up !== w) { setWeightKg(String(up)); setWeightNote(`Ajustámos ${fmtKg(w)} kg para ${fmtKg(up)} kg (arredondado para cima).`) }
+    else setWeightKg(String(up))
+  }
+
   const pickPlace = (kind: 'origin' | 'dest', p: SavedPlace) => {
     if (kind === 'origin') { setOriginAddress(p.address); setOriginZone(p.zone); setOriginPt(null) }
     else {
@@ -255,7 +274,7 @@ export default function NewDelivery() {
     if (zoneFee == null)            return 'A calcular a taxa de distância… tenta de novo.'
     if (!originAddress.trim())      return 'Endereço de origem é obrigatório.'
     if (!destinationAddress.trim()) return 'Endereço de destino é obrigatório.'
-    const w = parseFloat(weightKg)
+    const w = parseWeight(weightKg)
     if (!weightKg || isNaN(w) || w <= 0) return 'Indica o peso aproximado do produto (kg).'
     if (w > pricing.max_kg) return `Acima de ${pricing.max_kg} kg: contacta a ZOMAR para combinar a entrega.`
     const val = parseFloat(estimatedValue)
@@ -272,7 +291,7 @@ export default function NewDelivery() {
 
     const validationError = validate()
     if (validationError) { setError(validationError); return }
-    const fee = payable(computeFee(pricing, parseFloat(weightKg), isSensitive) + (zoneFee ?? 0) + peakFee)
+    const fee = payable(computeFee(pricing, parseWeight(weightKg), isSensitive) + (zoneFee ?? 0) + peakFee)
     if (creditBalance < fee) {
       setError(`Saldo insuficiente: a taxa é ${fmtMZN(fee)} e o teu saldo é ${fmtMZN(creditBalance)}. Compra um pacote.`)
       return
@@ -291,7 +310,7 @@ export default function NewDelivery() {
         estimated_value:     parseFloat(estimatedValue),
         notes:               notes.trim() || null,
         current_status:      deliveryStatus,
-        weight_kg:           parseFloat(weightKg),
+        weight_kg:           parseWeight(weightKg),
         is_sensitive:        isSensitive,
         item_category:       itemCategory || null,
         origin_zone:         originZone,
@@ -654,14 +673,18 @@ export default function NewDelivery() {
               <div className="relative">
                 <Scale className={`absolute left-4 top-1/2 -translate-y-1/2 ${dk('text-gray-500', 'text-gray-400')}`} size={16} />
                 <input
-                  type="number" inputMode="decimal" step="0.5" min="0.1" max={pricing.max_kg}
+                  type="text" inputMode="decimal" autoComplete="off"
                   value={weightKg}
-                  onChange={e => setWeightKg(e.target.value)}
+                  onChange={e => { setWeightKg(e.target.value.replace(/[^0-9.,]/g, '')); setWeightNote(null) }}
+                  onBlur={normalizeWeight}
+                  onKeyDown={e => { if (e.key === 'Enter') normalizeWeight() }}
                   placeholder="Ex: 2"
                   className={`w-full pl-11 pr-4 py-3 rounded-xl border outline-none text-sm ${dk('bg-white/5 border-white/10 text-white placeholder-gray-600', 'bg-white border-gray-200 text-gray-900 placeholder-gray-400')}`}
                 />
               </div>
-              <p className={`text-xs mt-1 ${dk('text-gray-600', 'text-gray-400')}`}>Máximo {pricing.max_kg} kg.</p>
+              {weightNote
+                ? <p className={`text-xs mt-1 font-medium ${dk('text-amber-300', 'text-amber-700')}`}>{weightNote}</p>
+                : <p className={`text-xs mt-1 ${dk('text-gray-500', 'text-gray-500')}`}>Máximo {fmtKg(pricing.max_kg)} kg. Podes usar vírgula (ex.: 2,5).</p>}
             </div>
           </div>
 
@@ -680,7 +703,7 @@ export default function NewDelivery() {
           </label>
 
           {(() => {
-            const w = parseFloat(weightKg)
+            const w = parseWeight(weightKg)
             const ok = !isNaN(w) && w > 0 && w <= pricing.max_kg
             return (
               <div className={`rounded-xl p-4 flex items-center justify-between ${dk('bg-emerald-500/10 border border-emerald-500/20', 'bg-emerald-50 border border-emerald-200')}`}>
