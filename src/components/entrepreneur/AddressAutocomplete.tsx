@@ -55,13 +55,14 @@ export default function AddressAutocomplete({ value, onChange, onPoint, placehol
     setMsg(null); setLocBusy(true)
     try {
       const pos = await currentPosition()
-      const text = await reverseGeocode(pos)
+      const text = await reverseGeocode(pos)   // lança erro se o ponto estiver fora de Moçambique
       skip.current = true
       onChange(text || `Minha localização (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)})`)
       onPoint({ lat: pos.lat, lng: pos.lng })
       setItems([]); setOpen(false)
       setMsg(`Localização obtida (precisão ±${Math.round(pos.accuracy)} m). Confirma o endereço.`)
     } catch (e: any) {
+      onPoint(null)
       setMsg(e?.message || 'Não foi possível obter a localização.')
     } finally { setLocBusy(false) }
   }
@@ -98,6 +99,7 @@ export default function AddressAutocomplete({ value, onChange, onPoint, placehol
         className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${dark ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-700 hover:text-emerald-800'}`}>
         {locBusy ? <Loader2 size={13} className="animate-spin" /> : <LocateFixed size={13} />} Usar a minha localização
       </button>
+      {!msg && <p className={`mt-1 text-[11px] ${dark ? 'text-gray-500' : 'text-gray-400'}`}>Só locais em Moçambique.</p>}
       {msg && <p className={`mt-1 text-xs ${dark ? 'text-gray-400' : 'text-gray-600'}`}>{msg}</p>}
     </div>
   )
