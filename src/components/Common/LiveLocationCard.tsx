@@ -7,7 +7,7 @@ import { timeAgo } from '../../lib/tracking'
 
 const LiveMap = lazy(() => import('../shared/LiveMap'))
 
-interface Geo { cur_lat: number | null; cur_lng: number | null; cur_accuracy: number | null; cur_at: string | null; dest_lat: number | null; dest_lng: number | null }
+interface Geo { cur_lat: number | null; cur_lng: number | null; cur_accuracy: number | null; cur_at: string | null; dest_lat: number | null; dest_lng: number | null; origin_lat: number | null; origin_lng: number | null }
 
 const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const x = Math.sin(((b.lat - a.lat) * Math.PI) / 360) ** 2 +
@@ -21,7 +21,7 @@ export default function LiveLocationCard({ deliveryId, status, dark }: { deliver
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('delivery_geo')
-      .select('cur_lat,cur_lng,cur_accuracy,cur_at,dest_lat,dest_lng').eq('delivery_id', deliveryId).maybeSingle()
+      .select('cur_lat,cur_lng,cur_accuracy,cur_at,dest_lat,dest_lng,origin_lat,origin_lng').eq('delivery_id', deliveryId).maybeSingle()
     setGeo((data as Geo | null) ?? null)
   }, [deliveryId])
 
@@ -49,9 +49,12 @@ export default function LiveLocationCard({ deliveryId, status, dark }: { deliver
   }
 
   const cur = { lat: geo.cur_lat, lng: geo.cur_lng }
-  const toDest = status === 'in_progress' && geo.dest_lat != null && geo.dest_lng != null
-    ? km(cur, { lat: geo.dest_lat, lng: geo.dest_lng }) : null
-  const eta = toDest != null ? Math.max(1, Math.ceil((toDest * 1.35 / 22) * 60)) : null
+  // a caminho da recolha → distância à origem; depois da recolha → distância ao destino
+  const target = status === 'in_progress'
+    ? (geo.dest_lat != null && geo.dest_lng != null ? { lat: geo.dest_lat, lng: geo.dest_lng, what: 'do destino' } : null)
+    : (geo.origin_lat != null && geo.origin_lng != null ? { lat: geo.origin_lat, lng: geo.origin_lng, what: 'da recolha' } : null)
+  const toTarget = target ? km(cur, target) : null
+  const eta = toTarget != null ? Math.max(1, Math.ceil((toTarget * 1.35 / 22) * 60)) : null
 
   return (
     <div className={card}>
@@ -65,7 +68,7 @@ export default function LiveLocationCard({ deliveryId, status, dark }: { deliver
           {fresh ? 'Ao vivo' : 'Sem sinal recente'} · {timeAgo(geo.cur_at)}
         </span>
         {geo.cur_accuracy != null && <span>Precisão ±{Math.round(geo.cur_accuracy)} m</span>}
-        {toDest != null && <span>{toDest.toFixed(1)} km do destino (≈{eta} min)</span>}
+        {toTarget != null && target && <span>{toTarget.toFixed(1)} km {target.what} (≈{eta} min)</span>}
       </div>
       {!fresh && <p className={`mt-2 text-xs ${dark ? 'text-amber-300' : 'text-amber-700'}`}>O entregador pode ter a app fechada ou sem rede. A última posição conhecida está no mapa.</p>}
     </div>

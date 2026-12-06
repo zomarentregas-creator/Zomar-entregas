@@ -5,9 +5,11 @@ import { useState, useEffect, useCallback } from 'react'
 import { fetchRemoteSettings } from '../../lib/preferences'
 import { useNavigate, useLocation } from 'react-router-dom'
 import SavedPlacesBar from './SavedPlacesBar'
+import AddressAutocomplete from './AddressAutocomplete'
+import type { GeoPoint } from '../../lib/geo'
 import { fetchPlaces, type SavedPlace, type RepeatDraft } from '../../lib/savedPlaces'
 import {
-  MapPin, Package, DollarSign, Shield,
+  Package, DollarSign, Shield,
   AlertCircle, CheckCircle, ArrowRight,
   Info, Truck, Lock, Loader2, KeyRound, Copy,
   RefreshCw, Calendar, Clock, ToggleLeft, ToggleRight, Camera, X, Scale,
@@ -71,6 +73,8 @@ export default function NewDelivery() {
   const [itemType,           setItemType]           = useState('')
   const [originAddress,      setOriginAddress]      = useState('')
   const [destinationAddress, setDestinationAddress] = useState('')
+  const [originPt, setOriginPt] = useState<GeoPoint | null>(null)   // coordenadas escolhidas nas sugestões
+  const [destPt, setDestPt] = useState<GeoPoint | null>(null)
   const [estimatedValue,     setEstimatedValue]     = useState('')
   const [notes,              setNotes]              = useState('')
   const [itemCategory,       setItemCategory]       = useState('')
@@ -163,9 +167,9 @@ export default function NewDelivery() {
   }
 
   const pickPlace = (kind: 'origin' | 'dest', p: SavedPlace) => {
-    if (kind === 'origin') { setOriginAddress(p.address); setOriginZone(p.zone) }
+    if (kind === 'origin') { setOriginAddress(p.address); setOriginZone(p.zone); setOriginPt(null) }
     else {
-      setDestinationAddress(p.address); setDestZone(p.zone)
+      setDestinationAddress(p.address); setDestZone(p.zone); setDestPt(null)
       if (p.contact_name || p.contact_phone) {
         const line = `Destinatário: ${[p.contact_name, p.contact_phone].filter(Boolean).join(' · ')}`
         setNotes(n => (n.includes(line) ? n : n ? `${n}\n${line}` : line))
@@ -348,10 +352,17 @@ export default function NewDelivery() {
       haptic.success()
       setCreatedId(delivery.id)
       void loadSub()
-      // Destino no mapa (para estimativa de chegada); não bloqueia nem falha a criação
-      void geocodeAddress(destinationAddress).then(pt => {
-        if (pt) void supabase.rpc('set_delivery_destination', { p_delivery_id: delivery.id, p_lat: pt.lat, p_lng: pt.lng })
-      })
+      // Pontos no mapa (ETA e localização em tempo real); não bloqueia nem falha a criação.
+      // Usa as coordenadas escolhidas nas sugestões; se o destino foi escrito à mão, geocodifica-o.
+      void (async () => {
+        const dest = destPt ?? await geocodeAddress(destinationAddress)
+        if (!originPt && !dest) return
+        await supabase.rpc('set_delivery_points', {
+          p_delivery_id: delivery.id,
+          p_origin_lat: originPt?.lat ?? null, p_origin_lng: originPt?.lng ?? null,
+          p_dest_lat: dest?.lat ?? null, p_dest_lng: dest?.lng ?? null,
+        })
+      })()
       try {
         const { data: codeRes } = await supabase.rpc('get_delivery_code', { p_delivery_id: delivery.id })
         setDeliveryCode(codeRes?.success ? (codeRes.code ?? null) : null)
@@ -598,7 +609,8 @@ export default function NewDelivery() {
               value:       originAddress,
               setter:      setOriginAddress,
               color:       'text-emerald-400',
-              placeholder: 'Rua, número, bairro…',
+              placeholder: 'Escreve a rua, bairro ou local…',
+              setPt: setOriginPt,
               zone: originZone, setZone: setOriginZone, zoneLabel: 'Zona de recolha', kind: 'origin' as const,
             },
             {
@@ -606,24 +618,20 @@ export default function NewDelivery() {
               value:       destinationAddress,
               setter:      setDestinationAddress,
               color:       'text-orange-400',
-              placeholder: 'Rua, número, bairro…',
+              placeholder: 'Escreve a rua, bairro ou local…',
+              setPt: setDestPt,
               zone: destZone, setZone: setDestZone, zoneLabel: 'Zona de entrega', kind: 'dest' as const,
             },
-          ].map(({ label, value, setter, color, placeholder, zone, setZone, zoneLabel, kind }) => (
+          ].map(({ label, value, setter, setPt, color, placeholder, zone, setZone, zoneLabel, kind }) => (
             <div key={label}>
               <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
                 {label} <span className="text-red-400">*</span>
               </label>
-              <div className="relative">
-                <MapPin className={`absolute left-4 top-1/2 -translate-y-1/2 flex-shrink-0 ${color}`} size={16} />
-                <input
-                  type="text"
-                  value={value}
-                  onChange={e => setter(e.target.value)}
-                  placeholder={placeholder}
-                  className={`w-full pl-11 pr-4 py-3 rounded-xl border outline-none transition-all text-sm ${dk('bg-white/5 border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/50 focus:shadow-[0_0_0_4px_rgba(16,185,129,0.12)]', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-500 focus:bg-white shadow-sm')}`}
-                />
-              </div>
+              <AddressAutocomplete
+                value={value} onChange={setter} onPoint={setPt} placeholder={placeholder}
+                iconClass={color} dark={isDarkMode}
+                inputClass={`w-full pl-11 pr-4 py-3 rounded-xl border outline-none transition-all text-sm ${dk('bg-white/5 border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/50 focus:shadow-[0_0_0_4px_rgba(16,185,129,0.12)]', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-500 focus:bg-white shadow-sm')}`}
+              />
               <select
                 value={zone}
                 onChange={e => setZone(e.target.value)}
