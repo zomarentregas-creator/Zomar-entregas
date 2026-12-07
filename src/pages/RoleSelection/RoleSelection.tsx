@@ -67,9 +67,6 @@ export default function RoleSelection() {
           .from('delivery_persons')
           .upsert({
             user_id: userId,
-            status: 'ativo',
-            rating: 5.0,
-            total_deliveries: 0,
             available: true,
             updated_at: new Date().toISOString()
           }, { onConflict: 'user_id' })
