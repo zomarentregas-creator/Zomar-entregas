@@ -17,6 +17,7 @@ import '../../styles/zomar-a11y.css'
 import PreferencesSync from '../shared/PreferencesSync'
 import OnboardingGuide, { openGuide } from '../shared/OnboardingGuide';
 import PushPrompt from '../shared/PushPrompt';
+import RatingPrompt from '../entrepreneur/RatingPrompt';
 import '../../styles/zomar-motion.css';
 import '../../styles/zomar-nav.css'
 import '../../styles/zomar-theme.css'
@@ -387,6 +388,7 @@ const EntrepreneurLayout: React.FC<EntrepreneurLayoutProps> = ({ children }) => 
       </nav>
 
       <OnboardingGuide role="entrepreneur" isDarkMode={isDarkMode}/>
+      <RatingPrompt dark={isDarkMode} />
       <SupportButton isDarkMode={isDarkMode} raiseOnMobile quickQuestions={['Como criar uma entrega?','Como carregar saldo?','Problemas com pagamento']}/>
     </div>
   );
