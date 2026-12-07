@@ -28,14 +28,14 @@ export const PLANS: Plan[] = [
     price:           750,
     max_deliveries:  30,
     fee_discount_pct: 5,
-    coverage:        30_000,
+    coverage:        10_000,
     color:           'blue',
     stripe_price_id: 'price_1UekFdRenJICpc39WKIqWLNo', // Stripe (modo teste); trocar pelos IDs live em produção
     features: [
       '5% de desconto em todas as taxas de entrega',
       'Suporte por e-mail em 24h',
       'Rastreamento básico',
-      'Cobertura até 30 000 MZN',
+      'Cobertura até 10 000 MZN',
       'Relatórios mensais',
     ],
   },

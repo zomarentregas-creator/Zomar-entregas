@@ -25,11 +25,11 @@ import { fetchPeakFeeAt } from '../../lib/peakHours'
 
 // ─── Cobertura por plano (alinhada com plans.ts) ──────────────────────────────
 const PLAN_COVERAGE: Record<string, number> = {
-  basic:        30_000,
+  basic:        10_000,
   professional: 100_000,
   enterprise:   500_000,
 }
-const DEFAULT_COVERAGE = 30_000
+const DEFAULT_COVERAGE = 10_000
 
 const fmtMZN = (v: number) =>
   v.toLocaleString('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
