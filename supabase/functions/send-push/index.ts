@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
 
   const { data: n } = await admin
     .from('notifications')
-    .select('id, user_id, title, message, delivery_id')
+    .select('id, user_id, title, message, type, delivery_id')
     .eq('id', id)
     .maybeSingle()
   if (!n) return json({ sent: 0 })
@@ -52,11 +52,14 @@ Deno.serve(async (req) => {
 
   webpush.setVapidDetails(SITE, VAPID_PUBLIC, vapidPrivate)
 
-  // Destino ao tocar: entrega disponível → lista; entrega própria → detalhes; senão → notificações
+  // Destino ao tocar: entrega disponível → lista; entrega própria → detalhes; admin → página do pedido; senão → notificações
   const { data: prof } = await admin.from('profiles').select('role').eq('user_id', n.user_id).maybeSingle()
   const role = prof?.role === 'deliverer' ? 'deliverer' : prof?.role === 'entrepreneur' ? 'entrepreneur' : null
   let url = '/'
-  if (role) {
+  if (prof?.role === 'admin') {
+    // Admin: pedido de entrega → Entregas; pedido de créditos/plano → Subscrições; resto → painel
+    url = n.delivery_id ? '/admin/deliveries' : n.type === 'payment' ? '/admin/subscriptions' : '/admin/dashboard'
+  } else if (role) {
     url = `/${role}/notifications`
     if (n.delivery_id) {
       const { data: d } = await admin.from('deliveries').select('deliverer_id').eq('id', n.delivery_id).maybeSingle()

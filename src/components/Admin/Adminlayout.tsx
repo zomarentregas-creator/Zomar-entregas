@@ -7,6 +7,7 @@ import '../../styles/zomar-motion.css'
 import '../../styles/zomar-theme.css'
 import Aurora from '../Common/Aurora'
 import AdminInbox from './AdminInbox'
+import PushPrompt from '../shared/PushPrompt'
 import { supabase } from '../../lib/supabase'
 import {
   LayoutDashboard, Users, Package, Settings, LogOut,
@@ -223,6 +224,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           {/* Page */}
           <main key={location.pathname}
             className={`flex-1 p-4 md:p-6 overflow-auto zomar-scrollbar ${mounted ? 'page-enter' : 'opacity-0'}`}>
+            <PushPrompt isDarkMode={isDark} />
             {children}
           </main>
         </div>
