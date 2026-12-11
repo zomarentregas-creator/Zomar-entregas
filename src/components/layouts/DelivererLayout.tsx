@@ -18,6 +18,8 @@ import PreferencesSync from '../shared/PreferencesSync'
 import OnboardingGuide, { openGuide } from '../shared/OnboardingGuide';
 import PushPrompt from '../shared/PushPrompt';
 import { useShareLocation } from '../../hooks/useShareLocation';
+import { usePresence } from '../../hooks/usePresence';
+import OnlineToggle from '../deliverer/OnlineToggle';
 import '../../styles/zomar-motion.css';
 import '../../styles/zomar-nav.css'
 import '../../styles/zomar-theme.css'
@@ -30,6 +32,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
   const navigate  = useNavigate();
   const location  = useLocation();
   const share = useShareLocation(user?.id, true);
+  const presence = usePresence(user?.id);
   const [sidebarOpen,       setSidebarOpen]       = useState(false);
   const [userMenuOpen,      setUserMenuOpen]       = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -236,9 +239,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-              <span className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold ${dk('bg-emerald-500/15 text-emerald-400 border border-emerald-500/20', 'bg-emerald-50 text-emerald-700 border border-emerald-200')}`}>
-                <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"/>Online
-              </span>
+              <OnlineToggle state={presence.state} onToggle={presence.toggle} dark={isDarkMode} className="hidden sm:inline-flex" />
 
               {/* Bell */}
               <div className="relative" data-dd="notif">
@@ -334,7 +335,7 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className={`outline-none px-4 sm:px-6 lg:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6 ${isHome ? 'pt-[calc(1rem+env(safe-area-inset-top))] lg:pt-6' : 'pt-4'}`}><PushPrompt isDarkMode={isDarkMode}/>{children}</main>
+        <main id="main-content" tabIndex={-1} className={`outline-none px-4 sm:px-6 lg:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6 ${isHome ? 'pt-[calc(1rem+env(safe-area-inset-top))] lg:pt-6' : 'pt-4'}`}><PushPrompt isDarkMode={isDarkMode}/>{isHome && <OnlineToggle state={presence.state} onToggle={presence.toggle} dark={isDarkMode} className="sm:hidden mb-3" />}{children}</main>
 
         <footer className={`hidden lg:block px-4 sm:px-6 py-4 border-t text-xs ${dk('border-white/5 bg-black/20', 'border-gray-200')}`}>
           <div className="flex flex-col sm:flex-row justify-between items-center gap-2">

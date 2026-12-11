@@ -1,5 +1,6 @@
 // src/components/entrepreneur/NewDelivery.tsx
 
+import NearbyDeliverers from './NearbyDeliverers'
 import { haptic } from '../../lib/haptics'
 import { useState, useEffect, useCallback } from 'react'
 import { fetchRemoteSettings } from '../../lib/preferences'
@@ -751,6 +752,8 @@ export default function NewDelivery() {
           ))}
         </div>
         {zoneErr && <p className="text-xs text-red-400 -mt-2">{zoneErr}</p>}
+
+        <NearbyDeliverers origin={originPt ? { lat: originPt.lat, lng: originPt.lng } : null} dark={isDarkMode} />
 
         {/* Categoria, peso e sensibilidade → taxa */}
         <div className={`rounded-2xl border p-5 space-y-4 ${dk('border-white/8 bg-white/[0.02]', 'border-gray-200 bg-gray-50/60')}`}>
