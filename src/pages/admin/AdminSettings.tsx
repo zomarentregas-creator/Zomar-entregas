@@ -4,6 +4,7 @@ import AdminLayout from '../../components/Admin/Adminlayout'
 import PeakHoursCard from '../../components/Admin/PeakHoursCard'
 import WaitTimeCard from '../../components/Admin/WaitTimeCard'
 import ReferralConfigCard from '../../components/Admin/ReferralConfigCard'
+import PushAlertsCard from '../../components/shared/PushAlertsCard'
 import { useTheme } from '../../contexts/ThemeContext'
 import { supabase } from '../../lib/supabase'
 import {
@@ -226,6 +227,10 @@ export default function AdminSettings() {
           )}
 
           {activeTab === 'notifications' && (
+            <>
+            <SettingGroup title="Alertas no telemóvel (pedidos novos)">
+              <div className="p-4"><PushAlertsCard dark={isDark} /></div>
+            </SettingGroup>
             <SettingGroup title="Preferências de Notificações">
               {([
                 { key: 'notify_email',        label: 'Notificações por E-mail',  desc: 'Receber notificações do sistema por e-mail' },
@@ -241,6 +246,7 @@ export default function AdminSettings() {
                 </SettingItem>
               ))}
             </SettingGroup>
+            </>
           )}
 
           {activeTab === 'security' && (

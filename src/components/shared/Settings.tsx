@@ -10,11 +10,12 @@ import { hapticsEnabled, hapticsSupported, setHapticsEnabled } from '../../lib/h
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Accessibility, Bell, Download, BookOpen, CheckCircle, Moon, Monitor, Package, RotateCcw, Shield, Sun, AlertCircle, User,
+  Accessibility, Bell, BellRing, Download, BookOpen, CheckCircle, Moon, Monitor, Package, RotateCcw, Shield, Sun, AlertCircle, User,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import InstallAppButton from './InstallAppButton'
+import PushAlertsCard from './PushAlertsCard'
 import { supabase } from '../../lib/supabase'
 import {
   A11Y_DEFAULTS, loadLocalA11y, loadLocalCompact, loadThemeMode, pushRemoteSettings, fetchRemoteSettings,
@@ -161,6 +162,10 @@ export default function Settings() {
           className={`inline-flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg border ${dk('border-white/15 text-gray-200 hover:bg-white/5', 'border-gray-300 text-gray-700 hover:bg-gray-100')}`}>
           <RotateCcw size={14} /> Repor aparência e acessibilidade
         </button>
+      </Card>
+
+      <Card icon={BellRing} title="Alertas no telemóvel" sub="Avisos mesmo com a app fechada" dark={isDark}>
+        <PushAlertsCard dark={isDark} />
       </Card>
 
       <Card icon={Bell} title="Notificações" sub="O que quer receber dentro da app" dark={isDark}>

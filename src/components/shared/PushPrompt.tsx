@@ -8,7 +8,9 @@ import {
 } from '../../lib/push'
 
 const SNOOZE_KEY = 'zomar-push-snooze'
-const SNOOZE_MS = 7 * 24 * 3600 * 1000
+// Entregadores e admins são quem tem de responder a pedidos novos: o convite volta no dia seguinte.
+const SNOOZE_MS_SHORT = 24 * 3600 * 1000
+const SNOOZE_MS_LONG = 7 * 24 * 3600 * 1000
 
 export default function PushPrompt({ isDarkMode }: { isDarkMode: boolean }) {
   const { user } = useAuth()
@@ -32,7 +34,8 @@ export default function PushPrompt({ isDarkMode }: { isDarkMode: boolean }) {
   if (!show) return null
 
   const snooze = () => {
-    try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)) } catch { /* sem storage */ }
+    const ms = user?.role === 'entrepreneur' ? SNOOZE_MS_LONG : SNOOZE_MS_SHORT
+    try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + ms)) } catch { /* sem storage */ }
     setShow(false)
   }
   const activate = async () => {
@@ -57,7 +60,11 @@ export default function PushPrompt({ isDarkMode }: { isDarkMode: boolean }) {
           <p className={`text-xs mt-0.5 ${dk('text-white/65', 'text-gray-600')}`}>
             {iosInstall
               ? 'No iPhone: toque em Partilhar → "Adicionar ao ecrã principal", abra a ZOMAR por esse ícone e active os alertas.'
-              : 'Seja avisado de novas entregas e mudanças de estado, mesmo com a app fechada.'}
+              : user?.role === 'admin'
+                ? 'Seja avisado de cada pedido de entrega e de créditos, mesmo com a app fechada.'
+                : user?.role === 'deliverer'
+                  ? 'Seja avisado logo que há uma entrega para aceitar, mesmo com a app fechada.'
+                  : 'Seja avisado de mudanças nas suas entregas, mesmo com a app fechada.'}
           </p>
           {msg && <p className="text-xs mt-1 text-amber-500">{msg}</p>}
           {!iosInstall && (
