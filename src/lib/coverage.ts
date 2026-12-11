@@ -3,7 +3,7 @@
 import { supabase } from './supabase'
 
 /** Cobertura de quem ainda não comprou nenhum pacote (e tecto quando os pacotes não dizem nada). */
-export const BASE_COVERAGE = 10_000
+export const BASE_COVERAGE = 3_000
 
 export interface CoveragePack {
   id: string
