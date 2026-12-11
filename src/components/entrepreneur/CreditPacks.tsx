@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { PAYMENT_ACCOUNTS, WHATSAPP_DISPLAY, whatsappLink } from '../../config/payments'
 
-interface Pack { id: string; name: string; price: number; credit_amount: number }
+interface Pack { id: string; name: string; price: number; credit_amount: number; coverage_amount?: number }
 interface Purchase { id: string; pack_name: string; price: number; reference: string; status: string; reject_reason: string | null; created_at: string }
 interface LedgerRow { id: string; delta: number; reason: string; created_at: string }
 
@@ -32,7 +32,7 @@ export default function CreditPacks({ isDark }: { isDark: boolean }) {
   const load = useCallback(async () => {
     if (!user?.id) return
     const [p, b, pu, l] = await Promise.all([
-      supabase.from('credit_packs').select('id, name, price, credit_amount').eq('active', true).order('sort_order'),
+      supabase.from('credit_packs').select('id, name, price, credit_amount, coverage_amount').eq('active', true).order('sort_order'),
       supabase.from('delivery_credits').select('balance').eq('user_id', user.id).maybeSingle(),
       supabase.from('credit_purchases').select('id, pack_name, price, reference, status, reject_reason, created_at')
         .eq('user_id', user.id).order('created_at', { ascending: false }).limit(5),
@@ -156,6 +156,11 @@ export default function CreditPacks({ isDark }: { isDark: boolean }) {
               <p className={`text-xs mt-0.5 ${dk('text-gray-500', 'text-gray-400')}`}>
                 {p.credit_amount > p.price ? `Recebes ${fmt(p.credit_amount)}` : 'Saldo para taxas de entrega'}
               </p>
+              {p.coverage_amount != null && (
+                <p className={`text-xs mt-1 ${dk('text-gray-400', 'text-gray-600')}`}>
+                  Cobertura até {fmt(p.coverage_amount)} por entrega
+                </p>
+              )}
               <p className="text-xs mt-2 font-semibold text-emerald-400 flex items-center gap-1">
                 {busy === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />} Comprar
               </p>

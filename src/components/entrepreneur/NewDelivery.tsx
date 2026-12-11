@@ -22,6 +22,8 @@ import {
   DEFAULT_PRICING, ITEM_CATEGORIES, computeFee, fetchPricing, uploadItemPhoto, type DeliveryPricing,
 } from '../../lib/deliveryFee'
 import { fetchPeakFeeAt } from '../../lib/peakHours'
+import { BASE_COVERAGE, fetchPackCoverage, packForValue, type PackCoverage } from '../../lib/coverage'
+import { PAYMENT_ACCOUNTS, WHATSAPP_DISPLAY, whatsappLink } from '../../config/payments'
 
 // ─── Cobertura por plano (alinhada com plans.ts) ──────────────────────────────
 const PLAN_COVERAGE: Record<string, number> = {
@@ -29,7 +31,17 @@ const PLAN_COVERAGE: Record<string, number> = {
   professional: 100_000,
   enterprise:   500_000,
 }
-const DEFAULT_COVERAGE = 10_000
+const DEFAULT_COVERAGE = BASE_COVERAGE
+
+// Rascunho da encomenda: guardado quando o vendedor pede um pacote superior,
+// para a encontrar preenchida depois de o pagamento ser confirmado.
+const draftKey = (uid: string) => `zomar_nd_draft_${uid}`
+interface DeliveryDraft {
+  itemType: string; originAddress: string; destinationAddress: string
+  originZone: string; destZone: string; estimatedValue: string; notes: string
+  itemCategory: string; weightKg: string; isSensitive: boolean
+  isScheduled: boolean; scheduledDate: string; windowStart: string; windowEnd: string
+}
 
 const fmtMZN = (v: number) =>
   v.toLocaleString('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
@@ -151,6 +163,22 @@ export default function NewDelivery() {
     navigate(location.pathname, { replace: true, state: null })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Recupera a encomenda guardada quando o vendedor pediu um pacote superior
+  useEffect(() => {
+    if (!user?.id || (location.state as { repeat?: RepeatDraft } | null)?.repeat) return
+    try {
+      const raw = localStorage.getItem(draftKey(user.id))
+      if (!raw) return
+      const d = JSON.parse(raw) as DeliveryDraft
+      setItemType(d.itemType ?? ''); setOriginAddress(d.originAddress ?? ''); setDestinationAddress(d.destinationAddress ?? '')
+      setOriginZone(d.originZone ?? ''); setDestZone(d.destZone ?? ''); setEstimatedValue(d.estimatedValue ?? '')
+      setNotes(d.notes ?? ''); setItemCategory(d.itemCategory ?? ''); setWeightKg(d.weightKg ?? '')
+      setIsSensitive(!!d.isSensitive); setIsScheduled(!!d.isScheduled); setScheduledDate(d.scheduledDate ?? '')
+      setWindowStart(d.windowStart || '08:00'); setWindowEnd(d.windowEnd || '10:00')
+      setDraftRestored(true)
+    } catch { /* rascunho inválido: ignora */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
   // Ajusta o peso ao aceite: sobe para o próximo 0,5 kg (a taxa conta kg inteiros por cima) e limita ao máximo.
   const normalizeWeight = () => {
     if (!weightKg.trim()) return
@@ -193,6 +221,10 @@ export default function NewDelivery() {
   const [checkingPlan, setCheckingPlan] = useState(true)
   const [subscription, setSubscription] = useState<ActiveSubscription | null>(null)
   const [creditBalance, setCreditBalance] = useState(0)
+  const [packCov, setPackCov] = useState<PackCoverage>({ coverage: BASE_COVERAGE, packs: [], pending: null })
+  const [upgradeBusy, setUpgradeBusy] = useState(false)
+  const [upgradeErr, setUpgradeErr] = useState<string | null>(null)
+  const [draftRestored, setDraftRestored] = useState(false)
   const [discountPct, setDiscountPct] = useState(0)
   const [error,        setError]        = useState<string | null>(null)
 
@@ -208,7 +240,7 @@ export default function NewDelivery() {
   // ── Carregar subscrição activa ─────────────────────────────────────────────
   const loadSub = useCallback(async () => {
     if (!user?.id) return
-    setCheckingPlan(true)
+    // Só o primeiro carregamento mostra o ecrã de espera (os recarregamentos em tempo real não piscam)
     try {
       const { data } = await supabase
         .from('subscriptions')
@@ -225,6 +257,7 @@ export default function NewDelivery() {
       } else setDiscountPct(0)
       const { data: cr } = await supabase.from('delivery_credits').select('balance').eq('user_id', user.id).maybeSingle()
       setCreditBalance(Number(cr?.balance || 0))
+      setPackCov(await fetchPackCoverage(user.id))
     } catch {
       setSubscription(null)
     } finally {
@@ -245,12 +278,26 @@ export default function NewDelivery() {
         table:  'subscriptions',
         filter: `user_id=eq.${user.id}`,
       }, loadSub)
+      // Pagamento de pacote confirmado → a cobertura sobe sem recarregar a página
+      .on('postgres_changes', {
+        event:  '*',
+        schema: 'public',
+        table:  'credit_purchases',
+        filter: `user_id=eq.${user.id}`,
+      }, loadSub)
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [user?.id, loadSub])
 
   // ── Dados derivados ────────────────────────────────────────────────────────
-  const maxCoverage     = subscription ? (PLAN_COVERAGE[subscription.plan_id] ?? DEFAULT_COVERAGE) : DEFAULT_COVERAGE
+  const planCoverage    = subscription ? (PLAN_COVERAGE[subscription.plan_id] ?? DEFAULT_COVERAGE) : DEFAULT_COVERAGE
+  const maxCoverage     = Math.max(planCoverage, packCov.coverage)
+  const valueNum        = parseFloat(estimatedValue)
+  const overCoverage    = !isNaN(valueNum) && valueNum > maxCoverage
+  const upgradePack     = overCoverage ? packForValue(packCov.packs, valueNum) : null
+  // Já há um pedido pendente de um pacote que cobre este valor?
+  const pendingCovers   = overCoverage && !!packCov.pending &&
+    (packCov.packs.find(p => p.id === packCov.pending!.pack_id)?.coverage_amount ?? 0) >= valueNum
   const payable = (fee: number) => Math.round(fee * (1 - discountPct / 100) * 100) / 100
 
   // ── Validação ──────────────────────────────────────────────────────────────
@@ -279,7 +326,11 @@ export default function NewDelivery() {
     if (w > pricing.max_kg) return `Acima de ${pricing.max_kg} kg: contacta a ZOMAR para combinar a entrega.`
     const val = parseFloat(estimatedValue)
     if (!estimatedValue || isNaN(val) || val <= 0) return 'Valor estimado inválido.'
-    if (val > maxCoverage) return `Valor excede o máximo por entrega (máx: ${fmtMZN(maxCoverage)}).`
+    if (val > maxCoverage) {
+      if (pendingCovers) return `A tua cobertura ainda vai até ${fmtMZN(maxCoverage)}. Assim que confirmarmos o pagamento do ${packCov.pending!.pack_name}, podes enviar esta encomenda.`
+      if (upgradePack) return `Esta encomenda vale mais do que a tua cobertura (${fmtMZN(maxCoverage)}). Vê abaixo como passar para o ${upgradePack.name}.`
+      return `Acima de ${fmtMZN(maxCoverage)} não conseguimos cobrir a encomenda. Fala connosco pelo WhatsApp para combinar.`
+    }
     if (isScheduled) return validateWindow()
     return null
   }
@@ -350,6 +401,7 @@ export default function NewDelivery() {
       }
 
       haptic.success()
+      clearDraft()
       setCreatedId(delivery.id)
       void loadSub()
       // Pontos no mapa (ETA e localização em tempo real); não bloqueia nem falha a criação.
@@ -382,6 +434,43 @@ export default function NewDelivery() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // ── Pacote superior (em vez de recusar acima da cobertura) ─────────────────
+  const saveDraft = () => {
+    if (!user?.id) return
+    const d: DeliveryDraft = {
+      itemType, originAddress, destinationAddress, originZone, destZone, estimatedValue, notes,
+      itemCategory, weightKg, isSensitive, isScheduled, scheduledDate, windowStart, windowEnd,
+    }
+    try { localStorage.setItem(draftKey(user.id), JSON.stringify(d)) } catch { /* armazenamento cheio */ }
+  }
+  const clearDraft = () => {
+    if (user?.id) try { localStorage.removeItem(draftKey(user.id)) } catch { /* nada */ }
+    setDraftRestored(false)
+  }
+
+  const requestUpgrade = async () => {
+    if (!upgradePack) return
+    const replaces = packCov.pending && packCov.pending.pack_id !== upgradePack.id
+      ? `\n\nO teu pedido pendente do ${packCov.pending.pack_name} é substituído por este.` : ''
+    if (!window.confirm(
+      `Pedir o ${upgradePack.name} (${fmtMZN(upgradePack.price)})?\n\n` +
+      `Recebes ${fmtMZN(upgradePack.credit_amount)} de saldo para taxas e a cobertura por entrega sobe para ${fmtMZN(upgradePack.coverage_amount)}.` +
+      replaces
+    )) return
+    setUpgradeBusy(true); setUpgradeErr(null)
+    try {
+      const { data, error: rErr } = await supabase.rpc('request_credit_pack', { p_pack_id: upgradePack.id })
+      if (rErr) throw rErr
+      if (!data?.success) throw new Error(data?.error || 'Não foi possível registar o pedido.')
+      saveDraft()
+      haptic.success()
+      await loadSub()
+    } catch (e: unknown) {
+      setUpgradeErr(e instanceof Error ? e.message : 'Erro ao registar o pedido.')
+      haptic.error()
+    } finally { setUpgradeBusy(false) }
   }
 
   const copyCode = () => {
@@ -584,6 +673,19 @@ export default function NewDelivery() {
           </div>
         )}
 
+        {draftRestored && (
+          <div className={`p-3 rounded-xl flex items-start justify-between gap-3 text-sm ${dk('bg-emerald-500/8 border border-emerald-500/20 text-emerald-200', 'bg-emerald-50 border border-emerald-200 text-emerald-800')}`}>
+            <span>Recuperámos a encomenda que estavas a preparar. As fotos têm de ser adicionadas de novo.</span>
+            <button
+              type="button"
+              onClick={() => { clearDraft(); resetForm(); setOriginZone(''); setDestZone('') }}
+              className="text-xs underline flex-shrink-0"
+            >
+              Começar do zero
+            </button>
+          </div>
+        )}
+
         {/* Tipo de item */}
         <div>
           <label className={`block text-sm font-medium mb-2 ${dk('text-gray-400', 'text-gray-600')}`}>
@@ -773,7 +875,6 @@ export default function NewDelivery() {
               type="number"
               step="1"
               min="1"
-              max={maxCoverage}
               value={estimatedValue}
               onChange={e => setEstimatedValue(e.target.value)}
               placeholder="0"
@@ -786,6 +887,79 @@ export default function NewDelivery() {
               {fmtMZN(maxCoverage)}
             </span>
           </p>
+
+          {/* Acima da cobertura: propõe o pacote que a cobre em vez de recusar */}
+          {overCoverage && (
+            <div className={`mt-3 rounded-xl p-4 space-y-3 ${dk('bg-orange-500/8 border border-orange-500/20', 'bg-orange-50 border border-orange-200')}`}>
+              {pendingCovers ? (
+                <>
+                  <div className="flex items-start gap-2">
+                    <Clock size={14} className="text-orange-400 flex-shrink-0 mt-0.5" />
+                    <p className={`text-sm ${dk('text-white', 'text-gray-900')}`}>
+                      Pediste o <strong>{packCov.pending!.pack_name}</strong>. Assim que confirmarmos o pagamento,
+                      a cobertura sobe e podes enviar esta encomenda. Ela fica guardada aqui.
+                    </p>
+                  </div>
+                  <ol className={`text-xs space-y-1 list-decimal pl-4 ${dk('text-gray-300', 'text-gray-700')}`}>
+                    <li>Envia <strong>{fmtMZN(packCov.pending!.price)}</strong> para {PAYMENT_ACCOUNTS.length ? 'a conta abaixo' : 'os dados que te enviarmos por WhatsApp'}.</li>
+                    <li>Manda o comprovativo por WhatsApp com a referência <strong className="font-mono">{packCov.pending!.reference}</strong>.</li>
+                  </ol>
+                  {PAYMENT_ACCOUNTS.map(a => (
+                    <div key={a.label} className="flex justify-between text-xs">
+                      <span className={dk('text-gray-400', 'text-gray-600')}>{a.label}</span>
+                      <span className={`font-mono font-medium ${dk('text-white', 'text-gray-900')}`}>{a.value}</span>
+                    </div>
+                  ))}
+                  <a
+                    href={whatsappLink(`Olá ZOMAR! Fiz o pagamento do ${packCov.pending!.pack_name} (${fmtMZN(packCov.pending!.price)}) para subir a cobertura. Referência: ${packCov.pending!.reference}. Segue o comprovativo.`)}
+                    target="_blank" rel="noopener noreferrer"
+                    className="block text-center py-2.5 rounded-xl text-sm font-bold bg-green-500 hover:bg-green-400 text-black"
+                  >
+                    Enviar comprovativo ({WHATSAPP_DISPLAY})
+                  </a>
+                </>
+              ) : upgradePack ? (
+                <>
+                  <div className="flex items-start gap-2">
+                    <Shield size={14} className="text-orange-400 flex-shrink-0 mt-0.5" />
+                    <p className={`text-sm ${dk('text-white', 'text-gray-900')}`}>
+                      Esta encomenda vale {fmtMZN(valueNum)} e a tua cobertura vai até {fmtMZN(maxCoverage)}.
+                      Com o <strong>{upgradePack.name}</strong> a cobertura sobe para{' '}
+                      <strong>{fmtMZN(upgradePack.coverage_amount)}</strong> e recebes{' '}
+                      {fmtMZN(upgradePack.credit_amount)} de saldo para taxas.
+                    </p>
+                  </div>
+                  {upgradeErr && <p className="text-xs text-red-400">{upgradeErr}</p>}
+                  <button
+                    type="button"
+                    onClick={requestUpgrade}
+                    disabled={upgradeBusy}
+                    className="w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-black flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {upgradeBusy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRight size={14} />}
+                    Passar para o {upgradePack.name} ({fmtMZN(upgradePack.price)})
+                  </button>
+                  <p className={`text-[11px] ${dk('text-gray-500', 'text-gray-500')}`}>
+                    A encomenda fica guardada. Depois de confirmarmos o pagamento, voltas aqui e envias.
+                  </p>
+                </>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <AlertCircle size={14} className="text-orange-400 flex-shrink-0 mt-0.5" />
+                  <p className={`text-sm ${dk('text-white', 'text-gray-900')}`}>
+                    Acima de {fmtMZN(maxCoverage)} não conseguimos cobrir a encomenda pela app.{' '}
+                    <a
+                      href={whatsappLink(`Olá ZOMAR! Quero enviar uma encomenda de ${fmtMZN(valueNum)}. Podemos combinar?`)}
+                      target="_blank" rel="noopener noreferrer"
+                      className="underline font-semibold text-emerald-400"
+                    >
+                      Fala connosco pelo WhatsApp
+                    </a>{' '}para combinar.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Notas */}
