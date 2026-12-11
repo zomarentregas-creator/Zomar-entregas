@@ -322,7 +322,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input) } }}
                     placeholder="Escreva uma mensagem…"
-                    className={`flex-1 resize-none max-h-24 px-3 py-2 rounded-xl text-xs border focus:outline-none transition-all ${dk('bg-white/[0.06] border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/40', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-400')}`}
+                    className={`flex-1 resize-none max-h-24 px-3 py-2 rounded-xl text-xs border focus:outline-none transition-all ${dk('[color-scheme:dark] bg-[#141c22] border-white/10 text-white caret-white placeholder-gray-500 focus:border-emerald-500/40', '[color-scheme:light] bg-gray-50 border-gray-200 text-gray-900 caret-gray-900 placeholder-gray-400 focus:border-emerald-400')}`}
                   />
                   <button onClick={() => send(input)} disabled={!input.trim() || loading} aria-label="Enviar"
                     className="p-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black disabled:opacity-40 transition-all active:scale-95">
