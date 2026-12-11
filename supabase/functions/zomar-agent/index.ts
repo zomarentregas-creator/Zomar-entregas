@@ -56,7 +56,7 @@ interface Ctx {
 
 type Msg =
   | { role: 'user'; content: string }
-  | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
+  | { role: 'assistant'; content: string; toolCalls?: ToolCall[]; raw?: unknown[] }
   | { role: 'tool'; toolCallId: string; name: string; content: string }
 
 interface ToolCall { id: string; name: string; args: Record<string, unknown> }
@@ -628,7 +628,9 @@ async function rulesEngine(ctx: Ctx, text: string): Promise<{ reply: string; pro
 
 // ─── Fornecedores de LLM ─────────────────────────────────────────────────────
 
-interface LlmResult { text: string; toolCalls: ToolCall[] }
+// raw: blocos de conteúdo tal como a Anthropic os devolveu (inclui os blocos de
+// raciocínio). Têm de voltar inalterados junto com os resultados das ferramentas.
+interface LlmResult { text: string; toolCalls: ToolCall[]; raw?: unknown[] }
 
 function systemPrompt(ctx: Ctx): string {
   const roleName = ctx.role === 'entrepreneur' ? 'empreendedor' : ctx.role === 'deliverer' ? 'entregador' : 'administrador'
@@ -649,10 +651,13 @@ async function callAnthropic(sys: string, msgs: Msg[], role: Role): Promise<LlmR
   for (const m of msgs) {
     if (m.role === 'user') apiMsgs.push({ role: 'user', content: m.content })
     else if (m.role === 'assistant') {
+      // Turno com ferramentas devolvido nesta mesma volta: reenviar os blocos originais
+      // (raciocínio incluído). Sem isto o modelo perde o raciocínio e a API pode recusar.
+      if (m.raw?.length) { apiMsgs.push({ role: 'assistant', content: m.raw }); continue }
       const blocks: unknown[] = []
       if (m.content) blocks.push({ type: 'text', text: m.content })
       for (const c of m.toolCalls ?? []) blocks.push({ type: 'tool_use', id: c.id, name: c.name, input: c.args })
-      apiMsgs.push({ role: 'assistant', content: blocks })
+      if (blocks.length) apiMsgs.push({ role: 'assistant', content: blocks })
     } else {
       const block = { type: 'tool_result', tool_use_id: m.toolCallId, content: m.content }
       const last = apiMsgs[apiMsgs.length - 1] as { role: string; content: unknown[] } | undefined
@@ -664,15 +669,27 @@ async function callAnthropic(sys: string, msgs: Msg[], role: Role): Promise<LlmR
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY') ?? '', 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
-      model: Deno.env.get('AGENT_MODEL') ?? 'claude-haiku-5-5', max_tokens: 900, system: sys, messages: apiMsgs,
+      model: Deno.env.get('AGENT_MODEL') ?? 'claude-haiku-5-5',
+      // O raciocínio conta para max_tokens: com 900 a resposta podia ficar vazia.
+      max_tokens: 4000,
+      // Respostas de apoio curtas: esforço baixo é mais rápido e gasta menos.
+      output_config: { effort: 'low' },
+      system: sys, messages: apiMsgs,
       tools: toolSchemas(role).map(t => ({ name: t.name, description: t.description, input_schema: t.parameters })),
     }),
   })
-  if (!res.ok) throw new Error(`LLM ${res.status}`)
+  if (!res.ok) {
+    // Regista o tipo de erro da Anthropic (nunca a chave) para se ver nos logs da função.
+    let detail = ''
+    try { const e = await res.json(); detail = `${e?.error?.type ?? ''}: ${String(e?.error?.message ?? '').slice(0, 300)}` } catch { /* sem corpo */ }
+    throw new Error(`Anthropic ${res.status} ${detail}`.trim())
+  }
   const data = await res.json()
-  const text = (data.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n').trim()
-  const toolCalls = (data.content ?? []).filter((b: any) => b.type === 'tool_use').map((b: any) => ({ id: b.id, name: b.name, args: b.input ?? {} }))
-  return { text, toolCalls }
+  if (data.stop_reason === 'refusal') return { text: '', toolCalls: [] }
+  const content: any[] = Array.isArray(data.content) ? data.content : []
+  const text = content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
+  const toolCalls = content.filter(b => b.type === 'tool_use').map(b => ({ id: b.id, name: b.name, args: b.input ?? {} }))
+  return { text, toolCalls, raw: content }
 }
 
 async function callOpenAICompat(sys: string, msgs: Msg[], role: Role): Promise<LlmResult> {
@@ -722,7 +739,7 @@ async function llmEngine(ctx: Ctx, history: Msg[]): Promise<{ reply: string; pro
     if (!out.toolCalls.length) {
       return { reply: out.text || 'Não consegui responder agora. Tente reformular.', proposal, links }
     }
-    msgs.push({ role: 'assistant', content: out.text, toolCalls: out.toolCalls })
+    msgs.push({ role: 'assistant', content: out.text, toolCalls: out.toolCalls, raw: out.raw })
     for (const call of out.toolCalls) {
       let result: unknown
       if (!allowed.has(call.name)) result = { error: 'Ferramenta não disponível para este utilizador.' }
@@ -813,6 +830,8 @@ Deno.serve(async (req) => {
     .eq('user_id', user.id).order('created_at', { ascending: false }).limit(10)
   const history: Msg[] = (past ?? []).reverse().map((m: { role: string; content: string }) =>
     m.role === 'user' ? { role: 'user', content: m.content } : { role: 'assistant', content: m.content })
+  // A conversação enviada ao modelo tem de começar por uma mensagem do utilizador.
+  while (history.length && history[0].role !== 'user') history.shift()
   history.push({ role: 'user', content: text })
 
   await db.from('agent_messages').insert({ user_id: user.id, role: 'user', content: text })

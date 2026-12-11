@@ -17,11 +17,6 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     storageKey: 'supabase-auth',
     flowType: 'implicit',       // ← MUDADO de 'pkce' para 'implicit' — funciona em SPAs sem SSR
   },
-  global: {
-    headers: {
-      'x-application-name': 'delivery-app'
-    }
-  },
   db: {
     schema: 'public'
   },
