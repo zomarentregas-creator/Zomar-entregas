@@ -164,7 +164,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
           <div className="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full bg-emerald-500/10 blur-3xl"/>
 
           {/* Cabeçalho */}
-          <div className={`relative flex items-center justify-between px-4 py-3 border-b ${dk('border-white/8', 'border-gray-100')}`}>
+          <div className={`relative flex items-center justify-between px-4 py-3 border-b ${dk('border-white/[0.08]', 'border-gray-100')}`}>
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
                 <Bot size={16} className="text-white"/>
@@ -180,22 +180,22 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
             <div className="flex gap-0.5">
               {view === 'chat' && msgs.length > 0 && (
                 <button onClick={clearHistory} aria-label="Limpar conversa" title="Limpar conversa"
-                  className={`p-1.5 rounded-lg ${dk('text-gray-500 hover:text-red-400 hover:bg-white/8', 'text-gray-500 hover:bg-gray-100')}`}>
+                  className={`p-1.5 rounded-lg ${dk('text-gray-500 hover:text-red-400 hover:bg-white/[0.08]', 'text-gray-500 hover:bg-gray-100')}`}>
                   <Trash2 size={13}/>
                 </button>
               )}
               {view === 'chat' && (
                 <button onClick={() => setView('menu')} aria-label="Voltar"
-                  className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/8', 'text-gray-500 hover:bg-gray-100')}`}>
+                  className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/[0.08]', 'text-gray-500 hover:bg-gray-100')}`}>
                   <ChevronRight size={13} className="rotate-180"/>
                 </button>
               )}
               <button onClick={() => setMini(true)} aria-label="Minimizar"
-                className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/8', 'text-gray-500 hover:bg-gray-100')}`}>
+                className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/[0.08]', 'text-gray-500 hover:bg-gray-100')}`}>
                 <Minimize2 size={13}/>
               </button>
               <button onClick={closeAll} aria-label="Fechar"
-                className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/8', 'text-gray-500 hover:bg-gray-100')}`}>
+                className={`p-1.5 rounded-lg ${dk('text-gray-400 hover:bg-white/[0.08]', 'text-gray-500 hover:bg-gray-100')}`}>
                 <X size={13}/>
               </button>
             </div>
@@ -213,7 +213,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                 { icon: <Mail size={17} className="text-sky-400"/>, bg: 'bg-sky-500/15', title: 'Email', sub: 'zomarentregas@gmail.com', action: () => window.open(GMAIL_URL, '_blank', 'noopener,noreferrer') },
               ].map(opt => (
                 <button key={opt.title} onClick={opt.action}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${dk('border-white/8 hover:border-emerald-500/30 hover:bg-white/5', 'border-gray-200 hover:border-gray-300 hover:bg-gray-50')}`}>
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${dk('border-white/[0.08] hover:border-emerald-500/30 hover:bg-white/5', 'border-gray-200 hover:border-gray-300 hover:bg-gray-50')}`}>
                   <div className={`p-2 rounded-lg flex-shrink-0 ${opt.bg}`}>{opt.icon}</div>
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-bold ${dk('text-white', 'text-gray-900')}`}>{opt.title}</p>
@@ -238,7 +238,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                       <p className={`text-[10px] font-bold uppercase tracking-wider ${dk('text-gray-600', 'text-gray-400')}`}>Experimente</p>
                       {QUICK.map(q => (
                         <button key={q} onClick={() => send(q)}
-                          className={`w-full text-left text-xs px-3 py-2 rounded-lg border transition-all ${dk('border-white/8 text-gray-300 hover:border-emerald-500/30 hover:bg-white/5', 'border-gray-200 text-gray-600 hover:bg-gray-50')}`}>
+                          className={`w-full text-left text-xs px-3 py-2 rounded-lg border transition-all ${dk('border-white/[0.08] text-gray-300 hover:border-emerald-500/30 hover:bg-white/5', 'border-gray-200 text-gray-600 hover:bg-gray-50')}`}>
                           {q}
                         </button>
                       ))}
@@ -257,12 +257,12 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                       <div className={`px-3 py-2 rounded-xl text-xs leading-relaxed break-words ${
                         m.role === 'user'
                           ? 'bg-emerald-500 text-black rounded-br-sm'
-                          : dk('bg-white/8 text-gray-200 rounded-bl-sm', 'bg-gray-100 text-gray-700 rounded-bl-sm')}`}>
+                          : dk('bg-white/[0.08] text-gray-200 rounded-bl-sm', 'bg-gray-100 text-gray-700 rounded-bl-sm')}`}>
                         <RichText text={m.content}/>
                       </div>
 
                       {m.proposal && (
-                        <div className={`rounded-xl border p-3 ${m.proposalState === 'done' ? dk('border-emerald-500/30 bg-emerald-500/5', 'border-emerald-300 bg-emerald-50') : m.proposalState === 'dismissed' ? dk('border-white/8 opacity-60', 'border-gray-200 opacity-60') : dk('border-emerald-500/30 bg-emerald-500/8', 'border-emerald-300 bg-emerald-50')}`}>
+                        <div className={`rounded-xl border p-3 ${m.proposalState === 'done' ? dk('border-emerald-500/30 bg-emerald-500/5', 'border-emerald-300 bg-emerald-50') : m.proposalState === 'dismissed' ? dk('border-white/[0.08] opacity-60', 'border-gray-200 opacity-60') : dk('border-emerald-500/30 bg-emerald-500/8', 'border-emerald-300 bg-emerald-50')}`}>
                           <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
                             {m.proposalState === 'done' ? 'Confirmado' : m.proposalState === 'dismissed' ? 'Cancelado' : 'Confirmar ação'}
                           </p>
@@ -302,7 +302,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                     <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center">
                       <Bot size={11} className="text-white"/>
                     </div>
-                    <div className={`px-3 py-2.5 rounded-xl flex gap-1 ${dk('bg-white/8', 'bg-gray-100')}`}>
+                    <div className={`px-3 py-2.5 rounded-xl flex gap-1 ${dk('bg-white/[0.08]', 'bg-gray-100')}`}>
                       {[0, 1, 2].map(i => (
                         <span key={i} className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce" style={{ animationDelay: `${i * 120}ms` }}/>
                       ))}
@@ -312,7 +312,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                 <div ref={endRef}/>
               </div>
 
-              <div className={`p-3 border-t ${dk('border-white/8', 'border-gray-100')}`}>
+              <div className={`p-3 border-t ${dk('border-white/[0.08]', 'border-gray-100')}`}>
                 <div className="flex gap-2 items-end">
                   <textarea
                     ref={inputRef}
@@ -322,7 +322,7 @@ export default function SupportButton({ isDarkMode, quickQuestions, raiseOnMobil
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input) } }}
                     placeholder="Escreva uma mensagem…"
-                    className={`flex-1 resize-none max-h-24 px-3 py-2 rounded-xl text-xs border focus:outline-none transition-all ${dk('bg-white/6 border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/40', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-400')}`}
+                    className={`flex-1 resize-none max-h-24 px-3 py-2 rounded-xl text-xs border focus:outline-none transition-all ${dk('bg-white/[0.06] border-white/10 text-white placeholder-gray-600 focus:border-emerald-500/40', 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-emerald-400')}`}
                   />
                   <button onClick={() => send(input)} disabled={!input.trim() || loading} aria-label="Enviar"
                     className="p-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black disabled:opacity-40 transition-all active:scale-95">
