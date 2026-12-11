@@ -23,7 +23,9 @@ export function corsHeaders(req: Request): Record<string, string> {
   return {
     ...(ok ? { 'Access-Control-Allow-Origin': origin } : {}),
     'Vary': 'Origin',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    // Inclui todos os cabeçalhos que o cliente supabase-js da app envia (x-application-name
+    // vem de src/lib/supabase.ts). Se faltar um, o browser bloqueia o pedido antes de chegar.
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-application-name, x-region, x-supabase-api-version',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Max-Age': '86400',
   }
