@@ -1,9 +1,10 @@
 // Mural da ZOMAR (novidades e promoções) + Feedback. Partilhado por empreendedores e entregadores.
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Megaphone, MessageSquare, Pin, ExternalLink, Send, Loader2, ThumbsUp, Lock, Globe, CheckCircle, AlertCircle } from 'lucide-react'
+import { Megaphone, MessageSquare, Pin, ExternalLink, Send, Loader2, ThumbsUp, Lock, Globe, CheckCircle, AlertCircle, Sparkles } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
+import { releasesFor, markUpdatesSeen, formatReleaseDate, type AppRole } from '../lib/changelog'
 
 type Reaction = 'like' | 'love' | 'useful'
 interface Post {
@@ -41,7 +42,9 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('pt-PT', { day: '2
 export default function Mural() {
   const { user } = useAuth()
   const location = useLocation()
-  const themeKey = location.pathname.startsWith('/deliverer') ? 'deliverer_theme' : 'entrepreneur_theme'
+  const role: AppRole = location.pathname.startsWith('/deliverer') ? 'deliverer' : 'entrepreneur'
+  const themeKey = role === 'deliverer' ? 'deliverer_theme' : 'entrepreneur_theme'
+  const releases = releasesFor(role)
   const [isDark, setIsDark] = useState(() => localStorage.getItem(themeKey) !== 'light')
   useEffect(() => {
     const h = () => setIsDark(localStorage.getItem(themeKey) !== 'light')
@@ -81,6 +84,7 @@ export default function Mural() {
   }, [user?.id])
 
   useEffect(() => { void loadPosts() }, [loadPosts])
+  useEffect(() => { if (tab === 'mural') markUpdatesSeen(role) }, [tab, role])
   useEffect(() => { if (tab === 'feedback' && pub === null) void loadFeedback() }, [tab, pub, loadFeedback])
 
   const react = async (post: Post, r: Reaction) => {
@@ -132,7 +136,7 @@ export default function Mural() {
 
       <div>
         <h2 className={`text-xl font-bold ${dk('text-white', 'text-gray-900')}`}>Comunidade ZOMAR</h2>
-        <p className={`text-sm mt-0.5 ${muted}`}>Novidades e promoções da ZOMAR, e o seu espaço para sugestões.</p>
+        <p className={`text-sm mt-0.5 ${muted}`}>O que mudou na app, promoções da ZOMAR e o seu espaço para sugestões.</p>
       </div>
 
       <div className={`${card} p-1.5 flex gap-1.5`}>
@@ -143,8 +147,6 @@ export default function Mural() {
       {tab === 'mural' && (
         posts === null ? (
           <div className="flex justify-center py-10"><Loader2 className="animate-spin text-emerald-500" /></div>
-        ) : posts.length === 0 ? (
-          <div className={`${card} p-8 text-center text-sm ${muted}`}>Ainda não há novidades. Volte em breve!</div>
         ) : posts.map(p => (
           <article key={p.id} className={`${card} p-5`}>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -178,6 +180,37 @@ export default function Mural() {
             </div>
           </article>
         ))
+      )}
+
+      {tab === 'mural' && releases.length > 0 && (
+        <section aria-labelledby="novidades-app" className="space-y-3">
+          <div className="flex items-center gap-2 pt-1">
+            <Sparkles size={16} className="text-emerald-500" />
+            <h3 id="novidades-app" className={`font-bold text-base ${dk('text-white', 'text-gray-900')}`}>O que mudou na app</h3>
+          </div>
+          {releases.map((r, idx) => (
+            <article key={r.version} className={`${card} p-5`}>
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500">Versão {r.version}</span>
+                {idx === 0 && <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-500">Mais recente</span>}
+                <span className={`text-[11px] ml-auto ${muted}`}>{formatReleaseDate(r.date)}</span>
+              </div>
+              <h4 className={`font-bold text-base ${dk('text-white', 'text-gray-900')}`}>{r.title}</h4>
+              <ul className="mt-2 space-y-2">
+                {r.items.map((it, i) => (
+                  <li key={i} className={`flex gap-2.5 text-sm leading-relaxed ${dk('text-gray-300', 'text-gray-700')}`}>
+                    <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+                    <span>{it.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+          <p className={`text-xs text-center ${muted}`}>
+            Tem uma ideia ou encontrou um problema?{' '}
+            <button type="button" onClick={() => setTab('feedback')} className="font-semibold text-emerald-500 hover:underline">Diga-nos no Feedback</button>
+          </p>
+        </section>
       )}
 
       {tab === 'feedback' && (

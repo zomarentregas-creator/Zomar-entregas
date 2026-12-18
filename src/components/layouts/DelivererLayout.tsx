@@ -24,11 +24,13 @@ import '../../styles/zomar-motion.css';
 import '../../styles/zomar-nav.css'
 import '../../styles/zomar-theme.css'
 import Aurora from '../Common/Aurora';
+import { useUnseenUpdates } from '../../lib/changelog';
 
 interface DelivererLayoutProps { children: React.ReactNode }
 
 const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
   const { user, signOut } = useAuth();
+  const hasNews = useUnseenUpdates('deliverer');
   const navigate  = useNavigate();
   const location  = useLocation();
   const share = useShareLocation(user?.id, true);
@@ -156,6 +158,9 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
         <div className="flex items-center gap-2.5">
           <span className={`transition-transform duration-150 ${active ? 'scale-110' : 'group-hover:scale-105'}`}>{item.icon}</span>
           <span>{item.label}</span>
+          {hasNews && item.path.endsWith('/mural') && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500 text-black">Novo</span>
+          )}
         </div>
         {active && <ChevronRight size={11} className="opacity-40"/>}
       </Link>
@@ -232,8 +237,11 @@ const DelivererLayout: React.FC<DelivererLayoutProps> = ({ children }) => {
         <header className={`sticky top-0 z-40 backdrop-blur-xl border-b pt-[env(safe-area-inset-top)] ${isHome ? 'hidden lg:block ' : ''}${dk('bg-black/50 border-white/5', 'bg-white/95 border-gray-200')}`}>
           <div className="px-3 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <button onClick={() => setSidebarOpen(true)} className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 flex-shrink-0" aria-label="Abrir menu">
-                <Menu size={17} className={dk('text-gray-300', 'text-gray-700')}/>
+              <button onClick={() => setSidebarOpen(true)} className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 flex-shrink-0" aria-label={hasNews ? 'Abrir menu (há novidades na app)' : 'Abrir menu'}>
+                <span className="relative">
+                  <Menu size={17} className={dk('text-gray-300', 'text-gray-700')}/>
+                  {hasNews && <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"/>}
+                </span>
               </button>
               <h2 key={getCurrentPageTitle()} className={`zn-title text-sm font-bold truncate ${dk('text-white', 'text-gray-900')}`}>{getCurrentPageTitle()}</h2>
             </div>
